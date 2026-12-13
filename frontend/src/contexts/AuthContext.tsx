@@ -29,6 +29,22 @@ const normaliseRole = (raw?: string): string => {
   return raw.trim().toLowerCase().replace(/_/g, "");
 };
 
+async function getApiError(response: Response, fallback: string): Promise<string> {
+  try {
+    const payload = await response.json();
+    if (typeof payload.detail === "string") return payload.detail;
+    if (Array.isArray(payload.detail)) {
+      const messages = payload.detail
+        .map((item: { msg?: string }) => item.msg)
+        .filter(Boolean);
+      if (messages.length) return messages.join(" ");
+    }
+  } catch {
+    // Keep the friendly fallback when the server did not return JSON.
+  }
+  return fallback;
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -55,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
-    if (!response.ok) throw new Error("Login failed");
+    if (!response.ok) throw new Error(await getApiError(response, "Login failed"));
     const data = await response.json(); // { access_token, user }
     setToken(data.access_token);
     setUser(data.user);
@@ -69,12 +85,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     username: string,
     password: string,
   ): Promise<User> => {
-    const response = await fetch("/api/auth/register", {
+    const response = await fetch("/api/v1/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, username, password }),
     });
-    if (!response.ok) throw new Error("Registration failed");
+    if (!response.ok) {
+      throw new Error(await getApiError(response, "Registration failed"));
+    }
     const data = await response.json(); // { access_token, user }
     setToken(data.access_token);
     setUser(data.user);
