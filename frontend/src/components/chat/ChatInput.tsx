@@ -31,8 +31,8 @@ export default function ChatInput({
   };
 
   return (
-    <div className="sticky bottom-0 z-20 shrink-0 border-t border-indigo-100 bg-[#eff1ff]/95 p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur sm:p-4 sm:pb-4">
-      <div className="mx-auto flex w-full max-w-4xl items-end gap-2 sm:gap-3">
+    <div className="sticky bottom-0 z-20 shrink-0 border-t border-stone-200 bg-[#f3f2ee]/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur sm:px-6 sm:pt-4 sm:pb-4">
+      <div className="mx-auto flex w-full max-w-3xl items-end gap-2 sm:gap-3">
         <textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
@@ -40,7 +40,7 @@ export default function ChatInput({
           placeholder={placeholder}
           disabled={disabled || isLoading}
           rows={1}
-          className="min-w-0 flex-1 resize-none rounded-2xl border border-indigo-100 bg-white px-4 py-3 text-slate-900 shadow-sm placeholder:text-slate-500 transition-all focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-w-0 flex-1 resize-none rounded-2xl border border-stone-300 bg-white px-4 py-3 text-slate-900 shadow-sm placeholder:text-slate-500 transition-all focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:opacity-70"
           style={{ minHeight: '48px', maxHeight: '200px' }}
           onInput={(e) => {
             const target = e.target as HTMLTextAreaElement;
@@ -51,7 +51,7 @@ export default function ChatInput({
         <button
           onClick={handleSend}
           disabled={!message.trim() || disabled || isLoading}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-cyan-600 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
           aria-label="Send message"
         >
           {isLoading ? (
@@ -62,7 +62,7 @@ export default function ChatInput({
         </button>
       </div>
       <p className="mt-2 text-center text-[10px] text-slate-500 sm:text-xs">
-        Protected by Prohori AI • All messages are analyzed for security threats
+        Prohori screens each message before it reaches your AI model
       </p>
     </div>
   );

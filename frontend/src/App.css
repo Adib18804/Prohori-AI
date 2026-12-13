@@ -78,6 +78,26 @@
   @apply bg-border rounded-full;
 }
 
+/* Admin pages use the same light workspace surfaces as the user console. */
+.admin-shell main [class*="bg-[#0A0A0F]"],
+.admin-shell main [class*="bg-[#0D0D15]"],
+.admin-shell main [class*="bg-[#12121A]"],
+.admin-shell main [class*="bg-[#1A1A24]"] {
+  background-color: #ffffff !important;
+}
+.admin-shell main [class*="border-[#2A2A38]"],
+.admin-shell main [class*="border-[#3A3A48]"],
+.admin-shell main [class*="border-[#1A1A24]"] {
+  border-color: #e7e5e4 !important;
+}
+.admin-shell main [class*="text-[#E8E8F0]"],
+.admin-shell main [class*="text-[#C4C4D4]"] {
+  color: #1e293b !important;
+}
+.admin-shell main [class*="text-[#8B8B9E]"] {
+  color: #64748b !important;
+}
+
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-muted-foreground/50;
 }

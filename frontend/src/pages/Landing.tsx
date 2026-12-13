@@ -403,6 +403,11 @@ export default function Landing() {
           <div className="flex flex-col gap-2 pt-6 text-xs font-medium text-indigo-200/55 sm:flex-row sm:items-center sm:justify-between">
             <span>© {new Date().getFullYear()} Prohori AI</span>
             <span>Built for safer, more transparent AI interactions.</span>
+            <nav aria-label="Legal and security information" className="flex flex-wrap gap-x-4 gap-y-2 text-indigo-100/75">
+              <button type="button" onClick={() => navigate('/privacy')} className="transition hover:text-white">Privacy</button>
+              <button type="button" onClick={() => navigate('/terms')} className="transition hover:text-white">Terms</button>
+              <button type="button" onClick={() => navigate('/security')} className="transition hover:text-white">Security</button>
+            </nav>
           </div>
         </div>
       </footer>

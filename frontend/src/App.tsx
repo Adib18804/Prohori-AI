@@ -19,8 +19,9 @@ import Pricing from '@/pages/Pricing';
 import Billing from '@/pages/Billing';
 import Landing from '@/pages/Landing';
 import LandingOrDashboard from '@/pages/LandingOrDashboard';
-import DocsPage from '@/pages/docs/DocsPage';
-import DocsPage from '@/pages/docs/DocsPage';
+import PrivacyPolicy from '@/pages/legal/PrivacyPolicy';
+import TermsOfService from '@/pages/legal/TermsOfService';
+import SecurityOverview from '@/pages/legal/SecurityOverview';
 
 // Admin Layout & Components
 import AdminGuard from '@/components/admin/AdminGuard';
@@ -59,6 +60,9 @@ function App() {
               {/* Public Landing Page */}
               <Route path="/" element={<LandingOrDashboard />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/security" element={<SecurityOverview />} />
 
               {/* Dedicated Super Admin Control Room */}
               <Route
@@ -100,7 +104,6 @@ function App() {
                 <Route path="audit" element={<AuditReport />} />
                 <Route path="settings" element={<Settings />} />
               </Route>
-                <Route path="docs" element={<DocsAdmin />} />
             </Routes>
             <Toaster />
           </div>

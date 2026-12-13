@@ -54,7 +54,7 @@ export default function DebatePanel({
   }, [isLoading]);
 
   // Helper to pick a colour based on the verdict.
-  const verdictColor = verdict === 'ALLOW' ? 'text-[#10B981]' : verdict === 'REDACT' ? 'text-[#F59E0B]' : 'text-[#EF4444]';
+  const verdictColor = verdict === 'ALLOW' ? 'text-emerald-700' : verdict === 'REDACT' ? 'text-amber-700' : 'text-rose-700';
 
   // Radar animation – three concentric circles that pulse.
   const Radar = () => (
@@ -76,29 +76,29 @@ export default function DebatePanel({
   );
 
   return (
-    <div className="flex w-full flex-col overflow-y-auto border-l border-indigo-100 bg-[#f0f5ff] p-4 xl:w-80 2xl:w-96 xl:p-5">
+    <div className="flex w-full flex-col overflow-y-auto border-l border-stone-200 bg-[#f3f2ee] p-4 xl:w-80 2xl:w-96 xl:p-5">
       {/* Header */}
       <div className="flex items-center gap-3 mb-4">
-        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#10B981]/20 to-[#3B82F6]/20 border border-[#10B981]/30 flex items-center justify-center">
-          <Shield className="w-6 h-6 text-[#10B981]" />
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-teal-200 bg-teal-50">
+          <Shield className="h-5 w-5 text-teal-700" />
         </div>
         <div>
-          <h3 className="font-semibold text-[#E8E8F0]">Security Analysis</h3>
-          <p className="text-xs text-[#8B8B9E]">Real‑time threat detection</p>
+          <h3 className="font-semibold text-slate-900">Security analysis</h3>
+          <p className="text-xs text-slate-500">Prompt risk assessment</p>
         </div>
       </div>
 
       {isLoading ? (
         <div className="flex flex-col items-center gap-4">
           <Radar />
-          <p className="text-sm font-medium text-[#E8E8F0]">{steps[stepIndex]}</p>
-          <Loader2 className="animate-spin text-[#3B82F6]" size={24} />
+          <p className="text-center text-sm font-medium text-slate-700">{steps[stepIndex]}</p>
+          <Loader2 className="animate-spin text-teal-700" size={24} />
         </div>
       ) : (
         <div className="space-y-4">
           {/* Verdict Card */}
           {verdict && (
-            <div className={`bg-[#1A1A24] border ${verdict === 'ALLOW' ? 'border-[#10B981]/30' : verdict === 'REDACT' ? 'border-[#F59E0B]/30' : 'border-[#EF4444]/30'} rounded-lg p-4`}>
+            <div className={`rounded-xl border bg-white p-4 shadow-sm ${verdict === 'ALLOW' ? 'border-emerald-200' : verdict === 'REDACT' ? 'border-amber-200' : 'border-rose-200'}`}>
               <div className="flex items-center gap-2 mb-2">
                 {verdict === 'ALLOW' && <CheckCircle className="w-5 h-5 text-[#10B981]" />}
                 {verdict === 'BLOCK' && <XCircle className="w-5 h-5 text-[#EF4444]" />}
@@ -107,12 +107,12 @@ export default function DebatePanel({
               </div>
               {confidence !== undefined && (
                 <div className="flex justify-between text-xs mb-2">
-                  <span className="text-[#8B8B9E]">Confidence</span>
-                  <span className="font-medium text-[#E8E8F0]">{(confidence * 100).toFixed(0)}%</span>
+                  <span className="text-slate-500">Confidence</span>
+                  <span className="font-semibold text-slate-800">{(confidence * 100).toFixed(0)}%</span>
                 </div>
               )}
               {reason && (
-                <p className="text-xs text-[#8B8B9E] leading-relaxed">
+                <p className="text-sm leading-6 text-slate-600">
                   {reason}
                 </p>
               )}
@@ -121,12 +121,12 @@ export default function DebatePanel({
 
           {/* Risk Level */}
           {riskLevel && (
-            <div className="bg-[#1A1A24] border border-[#3B82F6]/30 rounded-lg p-4">
+            <div className="rounded-xl border border-sky-200 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-2 mb-2">
                 <Shield className="w-5 h-5 text-[#3B82F6]" />
-                <h4 className="text-sm font-semibold text-[#3B82F6]">Risk Level</h4>
+                <h4 className="text-sm font-semibold text-sky-800">Risk level</h4>
               </div>
-              <p className="text-xs text-[#E8E8F0] capitalize">{riskLevel}</p>
+              <p className="text-sm font-semibold text-slate-800 capitalize">{riskLevel}</p>
             </div>
           )}
 

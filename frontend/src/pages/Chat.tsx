@@ -9,9 +9,11 @@ import DebatePanel from '@/components/chat/DebatePanel';
 import WarningCard from '@/components/chat/WarningCard';
 import { useConversations } from '@/hooks/useConversations';
 import { useChat } from '@/hooks/useChat';
+import { useOpenWorkspaceNavigation } from '@/contexts/WorkspaceNavigationContext';
 
 export default function Chat() {
   const { token } = useAuth();
+  const openWorkspaceNavigation = useOpenWorkspaceNavigation();
   const { conversations, activeId, createConversation, selectConversation } = useConversations();
   const { messages, isLoading, debate, trustStatus, sendMessage, clearTrustStatus } = useChat(activeId);
   const [showConvList, setShowConvList] = useState(false);
@@ -71,10 +73,10 @@ export default function Chat() {
   const activeConversation = conversations.find((c) => c.id === activeId);
 
   return (
-    <div className="relative flex h-full min-h-0 min-w-0 overflow-hidden bg-[#0A0A0F]">
+    <div className="relative flex h-full min-h-0 min-w-0 overflow-hidden bg-[#fbfaf8]">
       {/* Conversation List */}
       <div
-        className={`fixed bottom-0 left-0 top-14 z-50 w-72 max-w-[85vw] transition-transform duration-200 md:top-0 lg:relative lg:z-0 lg:h-full lg:max-w-none lg:translate-x-0 ${showConvList ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} lg:block`}
+        className={`fixed bottom-0 left-0 top-14 z-50 w-72 max-w-[88vw] transition-transform duration-200 md:top-0 lg:relative lg:z-0 lg:h-full lg:w-72 lg:shrink-0 lg:max-w-none lg:translate-x-0 xl:w-80 ${showConvList ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} lg:block`}
       >
         <ConversationList
           conversations={conversations}
@@ -86,6 +88,10 @@ export default function Chat() {
           onNewChat={() => {
             createConversation();
             setShowConvList(false);
+          }}
+          onProfileClick={() => {
+            setShowConvList(false);
+            openWorkspaceNavigation();
           }}
         />
       </div>
@@ -151,8 +157,8 @@ export default function Chat() {
       )}
 
       {showMobileAnalysis && <div className="fixed inset-0 z-[60] bg-black/60 p-0 backdrop-blur-sm xl:hidden" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowMobileAnalysis(false); }}>
-        <section role="dialog" aria-modal="true" aria-label="Security analysis" className="absolute inset-x-0 bottom-0 max-h-[78dvh] overflow-y-auto rounded-t-2xl border border-[#2A2A38] bg-[#12121A] pb-[env(safe-area-inset-bottom)] shadow-2xl">
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#2A2A38] bg-[#12121A]/95 px-4 py-2 backdrop-blur"><span className="text-sm font-semibold text-[#E8E8F0]">Security Analysis</span><button type="button" onClick={() => setShowMobileAnalysis(false)} className="flex h-11 w-11 items-center justify-center rounded-lg text-[#8B8B9E] hover:bg-[#1A1A24]" aria-label="Close security analysis"><X className="h-5 w-5" /></button></div>
+        <section role="dialog" aria-modal="true" aria-label="Security analysis" className="absolute inset-x-0 bottom-0 max-h-[78dvh] overflow-y-auto rounded-t-2xl border border-stone-200 bg-[#fbfaf8] pb-[env(safe-area-inset-bottom)] shadow-2xl">
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200 bg-[#fbfaf8]/95 px-4 py-2 backdrop-blur"><span className="text-sm font-semibold text-slate-900">Security Analysis</span><button type="button" onClick={() => setShowMobileAnalysis(false)} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-stone-100" aria-label="Close security analysis"><X className="h-5 w-5" /></button></div>
           <DebatePanel debate={debate} isVisible={showMobileAnalysis} />
         </section>
       </div>}

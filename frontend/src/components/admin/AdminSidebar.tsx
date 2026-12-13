@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   LayoutDashboard,
@@ -15,6 +15,7 @@ import {
 interface AdminSidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpen: () => void;
 }
 
 const navItems = [
@@ -27,7 +28,7 @@ const navItems = [
   { to: '/admin/settings', icon: Settings, label: 'Settings', end: false },
 ];
 
-export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
+export default function AdminSidebar({ isOpen, onClose, onOpen }: AdminSidebarProps) {
   const { user, logout } = useAuth();
 
   const handleLogout = () => {
@@ -36,43 +37,42 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
 
   return (
     <>
-      {/* Mobile Overlay */}
+      {/* Profile-driven navigation drawer */}
       {isOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-sm md:hidden"
-          onClick={onClose}
-        />
+        <button aria-label="Close admin navigation" className="fixed inset-0 z-40 bg-slate-950/25 backdrop-blur-[1px]" onClick={onClose} />
       )}
 
-      {/* Sidebar */}
-      <aside
-          className={`fixed left-0 top-0 z-50 flex h-[100dvh] w-72 max-w-[85vw] flex-col border-r border-indigo-950/40 bg-gradient-to-b from-slate-950 via-indigo-950 to-slate-950 text-white transition-transform duration-300 md:sticky md:w-64 md:max-w-none ${
-          isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
-        }`}
-      >
+      <aside className="relative z-30 hidden h-full w-[4.5rem] shrink-0 flex-col items-center border-r border-stone-200 bg-[#f3f2ee] py-4 md:flex">
+        <LinkToChatIcon />
+        <button type="button" onClick={onOpen} aria-label="Open profile and admin navigation" className="mt-auto flex flex-col items-center gap-1 rounded-xl p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-teal-700 text-sm font-bold text-white">{user?.username?.charAt(0).toUpperCase() || 'A'}</span><span className="text-[9px] font-medium text-slate-500">Profile</span>
+        </button>
+      </aside>
+
+      {isOpen && <aside className="fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-72 max-w-[88vw] flex-col border-r border-stone-200 bg-[#f3f2ee] text-slate-900 shadow-2xl">
         {/* Header */}
-        <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
+        <div className="flex h-20 items-center justify-between border-b border-stone-200 px-5">
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 shadow-lg shadow-indigo-950/30">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-700">
               <Shield className="w-5 h-5 text-white" />
             </div>
             <div>
-              <div className="text-sm font-semibold text-white">Prohori AI</div>
-              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-300">Admin console</div>
+              <div className="text-sm font-semibold text-slate-900">Prohori AI</div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-teal-700">Admin console</div>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-indigo-100 transition-colors hover:bg-white/10 md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-white"
             aria-label="Close sidebar"
           >
-            <X className="w-5 h-5 text-[#8B8B9E]" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-6">
-          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-200/55">Control center</p>
+          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Control center</p>
           <div className="space-y-1">
             {navItems.map((item) => (
               <NavLink
@@ -83,8 +83,8 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
                 className={({ isActive }) =>
                   `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 transition-all ${
                     isActive
-                      ? 'border border-indigo-300/20 bg-gradient-to-r from-indigo-500/25 to-cyan-500/10 text-white shadow-inner shadow-indigo-950/20'
-                      : 'text-indigo-100/70 hover:bg-white/10 hover:text-white'
+                      ? 'border border-teal-200 bg-white text-teal-900 shadow-sm'
+                      : 'text-slate-600 hover:bg-white/80 hover:text-slate-950'
                   }`
                 }
               >
@@ -96,30 +96,34 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
         </nav>
 
         {/* User Footer */}
-        <div className="border-t border-white/10 p-4">
+        <div className="border-t border-stone-200 p-4">
           <div className="flex items-center gap-3 mb-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-indigo-500 font-semibold text-white">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-700 font-semibold text-white">
               {user?.username?.charAt(0).toUpperCase() || 'A'}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="truncate text-sm font-medium text-white">
+              <div className="truncate text-sm font-medium text-slate-900">
                 {user?.username}
               </div>
-              <div className="text-[10px] font-bold tracking-wide text-cyan-300">
+              <div className="text-[10px] font-bold tracking-wide text-teal-700">
                 {user?.role === 'super_admin' ? 'SUPER ADMIN' : 'ADMIN'}
               </div>
             </div>
           </div>
           <button
             onClick={handleLogout}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-indigo-100/80 transition-all hover:bg-white/10 hover:text-white"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-all hover:bg-rose-50 hover:text-rose-700"
             aria-label="Logout"
           >
             <LogOut className="w-4 h-4" />
             <span>Logout</span>
           </button>
         </div>
-      </aside>
+      </aside>}
     </>
   );
+}
+
+function LinkToChatIcon() {
+  return <Link to="/chat" aria-label="Open Prohori AI chat" className="grid h-11 w-11 place-items-center rounded-xl bg-teal-700 text-white"><Shield className="h-5 w-5" /></Link>;
 }

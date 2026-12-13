@@ -28,19 +28,19 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-indigo-100 bg-white/85 px-3 shadow-sm shadow-indigo-950/[0.03] backdrop-blur sm:h-20 sm:gap-4 sm:px-6 lg:gap-6">
-      {/* Mobile Menu Button */}
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-stone-200 bg-[#f3f2ee] px-3 sm:h-20 sm:gap-4 sm:px-6 lg:gap-6">
+      {/* Opens the same profile navigation on every screen size. */}
       <button
         onClick={onMenuClick}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-indigo-700 transition-colors hover:bg-indigo-50 md:hidden"
-        aria-label="Open menu"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-white"
+        aria-label="Open profile and admin navigation"
       >
-        <Menu className="w-5 h-5 text-[#8B8B9E]" />
+        <Menu className="h-5 w-5" />
       </button>
 
       {/* Breadcrumb */}
       <div className="flex-1 min-w-0">
-        <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-500">Control center</div>
+        <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-teal-700">Control center</div>
         <h1 className="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-xl">
           {getBreadcrumb()}
         </h1>
@@ -53,7 +53,7 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
           <input
             type="text"
             placeholder="Search... (⌘K)"
-            className="w-full rounded-xl border border-indigo-100 bg-indigo-50/60 py-2 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-500 transition-all focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
+          className="w-full rounded-xl border border-stone-300 bg-white py-2 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-500 transition-all focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/15"
           />
         </div>
       </div>
@@ -67,7 +67,7 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
 
         {/* Notifications */}
         <button
-          className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-indigo-50"
+          className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-white"
           aria-label="Notifications"
         >
           <Bell className="w-5 h-5 text-[#8B8B9E]" />
@@ -77,7 +77,7 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
         {/* Back to Chat */}
         <Link
           to="/chat"
-          className="hidden items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 sm:flex"
+          className="hidden items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 sm:flex"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Chat</span>
