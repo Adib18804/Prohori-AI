@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 interface Message {
   id: string;
@@ -25,7 +26,8 @@ interface TrustStatus {
 }
 
 export function useChat(sessionId: string) {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [debate, setDebate] = useState<DebateData | null>(null);
@@ -61,7 +63,18 @@ export function useChat(sessionId: string) {
           }),
         });
 
-        const data = await response.json();
+        const data = await response.json().catch(() => ({}));
+
+        // Access tokens expire. Previously a JSON 401 response fell through
+        // silently, leaving the user's message with no assistant reply.
+        if (response.status === 401) {
+          logout();
+          navigate('/login', {
+            replace: true,
+            state: { notice: 'Your session expired. Sign in again to continue.' },
+          });
+          return;
+        }
 
         // If a moderator bans the user during an active session, surface it
         // immediately from the next protected request without changing the API flow.
@@ -75,6 +88,11 @@ export function useChat(sessionId: string) {
             });
             return;
           }
+        }
+
+        if (!response.ok) {
+          const detail = typeof data.detail === 'string' ? data.detail : '';
+          throw new Error(detail || `Request failed (${response.status})`);
         }
 
         // Check for trust issues
@@ -136,7 +154,7 @@ export function useChat(sessionId: string) {
         setIsLoading(false);
       }
     },
-    [token, sessionId]
+    [token, sessionId, logout, navigate]
   );
 
   const clearTrustStatus = useCallback(() => {

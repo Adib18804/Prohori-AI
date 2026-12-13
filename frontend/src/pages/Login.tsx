@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Shield, Eye, Gavel, Zap, Lock, KeyRound } from "lucide-react";
 import { motion } from "framer-motion";
@@ -28,6 +28,7 @@ const highlights = [
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login, register } = useAuth();
 
   const [isLogin, setIsLogin] = useState(true);
@@ -35,6 +36,7 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const notice = (location.state as { notice?: string } | null)?.notice;
   const [loading, setLoading] = useState(false);
   const [showPasswordHelp, setShowPasswordHelp] = useState(false);
 
@@ -152,6 +154,12 @@ export default function Login() {
               ? "Sign in to your security console"
               : "Register to start protecting your prompts"}
           </p>
+
+          {notice && (
+            <div role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-medium text-amber-900">
+              {notice}
+            </div>
+          )}
 
           {/* Tabs */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-surface border border-border mb-6">
