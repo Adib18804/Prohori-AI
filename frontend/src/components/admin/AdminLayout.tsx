@@ -16,7 +16,7 @@ export default function AdminLayout() {
   ];
 
   return (
-    <div className="flex h-[100dvh] min-w-0 overflow-hidden bg-[#0A0A0F]">
+    <div className="flex h-[100dvh] min-w-0 overflow-hidden bg-[linear-gradient(135deg,#f3f4fb_0%,#f8fbff_52%,#edf8fc_100%)]">
       {/* Sidebar */}
       <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
@@ -25,10 +25,10 @@ export default function AdminLayout() {
         {/* Top Bar */}
         <AdminTopBar onMenuClick={() => setSidebarOpen(true)} />
 
-        <nav aria-label="Admin sections" className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#2A2A38] bg-[#101018] px-2 py-2 [scrollbar-width:none] md:hidden">
+        <nav aria-label="Admin sections" className="flex shrink-0 gap-1 overflow-x-auto border-b border-indigo-100 bg-white/80 px-2 py-2 shadow-sm [scrollbar-width:none] md:hidden">
           {tabs.map((tab) => {
             const active = tab.end ? location.pathname === tab.to : location.pathname.startsWith(tab.to);
-            return <Link key={tab.to} to={tab.to} className={`flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium transition-colors ${active ? 'bg-[#7C3AED]/20 text-white' : 'text-[#8B8B9E] hover:bg-white/5 hover:text-white'}`}>{tab.label}</Link>;
+            return <Link key={tab.to} to={tab.to} className={`flex min-h-11 shrink-0 items-center rounded-xl px-3 text-sm font-medium transition-colors ${active ? 'bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-sm' : 'text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'}`}>{tab.label}</Link>;
           })}
         </nav>
 

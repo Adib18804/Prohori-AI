@@ -1,0 +1,13 @@
+node_modules/
+frontend/
+functions/
+.git/
+.vscode/
+*.log
+*.md
+*.txt
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.svg

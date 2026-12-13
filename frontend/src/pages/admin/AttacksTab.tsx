@@ -124,9 +124,14 @@ export default function AttacksTab() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-semibold text-[#E8E8F0] mb-2">Attacks</h1>
-        <p className="text-[#8B8B9E]">Monitor detected attacks and security threats</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="mb-2 text-2xl font-semibold text-[#E8E8F0]">Attacks</h1>
+          <p className="text-[#8B8B9E]">Monitor detected attacks and security threats</p>
+        </div>
+        <span className="inline-flex w-fit items-center rounded-full border border-sky-300/20 bg-sky-300/[0.06] px-3 py-1.5 text-xs font-medium text-sky-200">
+          Sample analytics · not live data
+        </span>
       </div>
 
       {/* Metric Cards */}
@@ -166,7 +171,7 @@ export default function AttacksTab() {
         {/* Top Attack Patterns */}
         <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl p-6">
           <h3 className="text-lg font-semibold text-[#E8E8F0] mb-4">Top 10 Attack Patterns</h3>
-          <ResponsiveContainer width="100%" height={400}>
+          <ResponsiveContainer width="100%" height={320}>
             <BarChart data={attackPatterns} layout="vertical">
               <CartesianGrid strokeDasharray="3 3" stroke="#2A2A38" />
               <XAxis type="number" stroke="#8B8B9E" style={{ fontSize: '12px' }} />
@@ -195,7 +200,7 @@ export default function AttacksTab() {
                 cy="50%"
                 labelLine={false}
                 label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(1)}%`}
-                outerRadius={120}
+                outerRadius={100}
                 fill="#8884d8"
                 dataKey="value"
               >

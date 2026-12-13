@@ -1,4 +1,4 @@
-import { Plus, MessageSquare } from 'lucide-react';
+import { Plus, MessageSquare, ShieldCheck, Sparkles } from 'lucide-react';
 
 interface Conversation {
   id: string;
@@ -22,12 +22,15 @@ export default function ConversationList({
   onNewChat,
 }: ConversationListProps) {
   return (
-    <div className="h-full flex flex-col bg-[#12121A] border-r border-[#2A2A38]">
+    <div className="flex h-full flex-col border-r border-indigo-950/30 bg-gradient-to-b from-slate-950 via-indigo-950 to-slate-950 text-white">
       {/* Header */}
-      <div className="p-4 border-b border-[#2A2A38]">
+      <div className="border-b border-white/10 p-4">
+        <div className="mb-4 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-200">
+          <ShieldCheck className="h-4 w-4 text-cyan-300" /> Secure workspace
+        </div>
         <button
           onClick={onNewChat}
-          className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-[#7C3AED] to-[#D946EF] hover:opacity-90 rounded-lg text-white font-medium transition-opacity"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 px-4 py-3 font-semibold text-white shadow-lg shadow-indigo-950/30 transition hover:brightness-110"
         >
           <Plus className="w-5 h-5" />
           <span>New Chat</span>
@@ -36,25 +39,29 @@ export default function ConversationList({
 
       {/* Conversations */}
       <div className="flex-1 overflow-y-auto">
+        <div className="flex items-center justify-between px-4 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-200/80">
+          <span>Recent chats</span><Sparkles className="h-3.5 w-3.5 text-cyan-300" />
+        </div>
         {conversations.length === 0 ? (
-          <div className="p-8 text-center">
-            <MessageSquare className="w-12 h-12 text-[#8B8B9E] mx-auto mb-3 opacity-50" />
-            <p className="text-sm text-[#8B8B9E]">No conversations yet</p>
+          <div className="mx-3 mt-2 rounded-xl border border-white/10 bg-white/5 p-5 text-center">
+            <MessageSquare className="mx-auto mb-3 h-8 w-8 text-indigo-200/70" />
+            <p className="text-sm text-indigo-100">No conversations yet</p>
+            <p className="mt-1 text-xs leading-5 text-indigo-200/60">Start a secure chat to see it here.</p>
           </div>
         ) : (
-          <div className="p-2 space-y-1">
+          <div className="space-y-1 px-2 pb-3">
             {conversations.map((conv) => (
               <button
                 key={conv.id}
                 onClick={() => onSelect(conv.id)}
-                className={`w-full text-left p-3 rounded-lg transition-colors ${
+                className={`relative w-full rounded-xl border p-3 text-left transition-colors ${
                   activeId === conv.id
-                    ? 'bg-[#1A1A24] border border-[#7C3AED]/30'
-                    : 'hover:bg-[#1A1A24]'
+                    ? 'border-cyan-300/30 bg-indigo-500/25 shadow-inner shadow-indigo-950/20'
+                    : 'border-transparent hover:bg-white/5'
                 }`}
               >
                 <div className="flex items-start justify-between mb-1">
-                  <h3 className="font-medium text-[#E8E8F0] text-sm truncate flex-1">
+                  <h3 className="flex-1 truncate text-sm font-medium text-white">
                     {conv.name}
                   </h3>
                   {conv.unread && conv.unread > 0 && (
@@ -64,12 +71,12 @@ export default function ConversationList({
                   )}
                 </div>
                 {conv.lastMessage && (
-                  <p className="text-xs text-[#8B8B9E] truncate">
+                    <p className="truncate text-xs text-indigo-100/70">
                     {conv.lastMessage}
                   </p>
                 )}
                 {conv.timestamp && (
-                  <p className="text-xs text-[#8B8B9E] mt-1">
+                  <p className="mt-1 text-[11px] text-indigo-200/55">
                     {conv.timestamp}
                   </p>
                 )}

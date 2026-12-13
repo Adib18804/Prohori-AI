@@ -76,7 +76,7 @@ export default function DebatePanel({
   );
 
   return (
-    <div className="w-full border-l border-[#2A2A38] bg-[#12121A] md:w-80 xl:w-96 overflow-y-auto p-4 md:p-5 xl:p-6">
+    <div className="flex w-full flex-col overflow-y-auto border-l border-indigo-100 bg-[#f0f5ff] p-4 xl:w-80 2xl:w-96 xl:p-5">
       {/* Header */}
       <div className="flex items-center gap-3 mb-4">
         <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#10B981]/20 to-[#3B82F6]/20 border border-[#10B981]/30 flex items-center justify-center">
@@ -127,6 +127,18 @@ export default function DebatePanel({
                 <h4 className="text-sm font-semibold text-[#3B82F6]">Risk Level</h4>
               </div>
               <p className="text-xs text-[#E8E8F0] capitalize">{riskLevel}</p>
+            </div>
+          )}
+
+          {!verdict && !riskLevel && (
+            <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-6 py-10 text-center">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-100 to-cyan-100 text-indigo-700">
+                <Shield className="h-6 w-6" />
+              </div>
+              <h4 className="text-sm font-semibold text-slate-900">Ready to protect your prompt</h4>
+              <p className="mt-2 max-w-xs text-xs leading-5 text-slate-600">
+                Send a message to see its risk assessment and security verdict here.
+              </p>
             </div>
           )}
         </div>

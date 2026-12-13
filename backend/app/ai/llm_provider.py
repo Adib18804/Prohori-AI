@@ -58,6 +58,11 @@ def _resolve_nova_api_key() -> Optional[str]:
     return getattr(settings, "nova_api_key", None) or os.getenv("NOVA_API_KEY")
 
 
+def _resolve_qwen_api_key() -> Optional[str]:
+    """Resolve the Alibaba Cloud Model Studio API key."""
+    return getattr(settings, "qwen_api_key", None) or os.getenv("QWEN_API_KEY")
+
+
 class LLMProvider(ABC):
     """Abstract base class for LLM providers"""
 
@@ -280,6 +285,41 @@ class MistralProvider(LLMProvider):
         return "mistral"
 
 
+class QwenProvider(GroqProvider):
+    """Qwen through Alibaba Cloud Model Studio's OpenAI-compatible API."""
+
+    def __init__(self, api_key: Optional[str] = None):
+        self.api_key = api_key or _resolve_qwen_api_key()
+        if not self.api_key:
+            raise ValueError("Qwen API key not configured (set QWEN_API_KEY)")
+        self.client = OpenAI(
+            api_key=self.api_key,
+            base_url=(getattr(settings, "qwen_base_url", None)
+                      or os.getenv("QWEN_BASE_URL")
+                      or "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"),
+            timeout=30.0,
+        )
+
+    def get_provider_name(self) -> str:
+        return "qwen"
+
+    async def generate(
+        self,
+        messages: List[Dict[str, str]],
+        model: str,
+        temperature: float = 0.7,
+        max_tokens: int = 2000,
+        response_format: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        return await super().generate(
+            messages=messages,
+            model=settings.qwen_model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            response_format=response_format,
+        )
+
+
 class GeminiProvider(GroqProvider):
     """Gemini's OpenAI-compatible endpoint, used only when configured."""
     DEFAULT_MODEL = "gemini-1.5-flash"
@@ -296,7 +336,7 @@ class GeminiProvider(GroqProvider):
 
 class OpenRouterProvider(GroqProvider):
     """OpenRouter OpenAI-compatible endpoint, used only when configured."""
-    DEFAULT_MODEL = "meta-llama/llama-3.1-8b-instruct"
+    DEFAULT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
 
     def __init__(self, api_key: Optional[str] = None):
         self.api_key = api_key or settings.openrouter_api_key
@@ -418,10 +458,12 @@ class LLMFactory:
         """
         Select a provider.
 
-        Nova is the PRIMARY provider whenever NOVA_API_KEY is configured,
-        regardless of the requested model name. If Nova is not configured,
-        fall back to model-name based routing (Groq / Mistral / ...).
+        Qwen is primary when configured, followed by the existing Nova gateway.
+        Otherwise routing follows the requested model name.
         """
+        if _resolve_qwen_api_key():
+            return QwenProvider()
+
         if _resolve_nova_api_key():
             try:
                 return NovaProvider()
@@ -483,13 +525,15 @@ class LLMFactory:
 
         # Continue in the configured fallback order. Missing keys are skipped quietly.
         fallbacks = [
+            ("qwen", QwenProvider, _resolve_qwen_api_key(), settings.qwen_model),
+            ("nova", NovaProvider, _resolve_nova_api_key(), settings.nova_model),
             ("groq", GroqProvider, settings.groq_api_key, "openai/gpt-oss-20b"),
             ("mistral", MistralProvider, settings.mistral_api_key, "mistral-small-latest"),
             ("gemini", GeminiProvider, settings.gemini_api_key, GeminiProvider.DEFAULT_MODEL),
-            ("openrouter", OpenRouterProvider, settings.openrouter_api_key, OpenRouterProvider.DEFAULT_MODEL),
+            ("openrouter", OpenRouterProvider, settings.openrouter_api_key, settings.openrouter_model),
         ]
         for name, provider_class, api_key, fallback_model in fallbacks:
-            if primary and isinstance(primary, provider_class):
+            if primary and primary.get_provider_name() == name:
                 continue
             if not api_key:
                 logger.debug("Skipping unconfigured LLM provider", provider=name)

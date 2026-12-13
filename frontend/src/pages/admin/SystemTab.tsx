@@ -123,17 +123,22 @@ export default function SystemTab() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-[#E8E8F0] mb-2">System Health</h1>
           <p className="text-[#8B8B9E]">Monitor system status and performance</p>
         </div>
+        <div className="flex flex-wrap items-center gap-3">
+        <span className="inline-flex w-fit items-center rounded-full border border-sky-300/20 bg-sky-300/[0.06] px-3 py-1.5 text-xs font-medium text-sky-200">
+          Sample metrics · provider probes not connected
+        </span>
         <button
           onClick={runDiagnostic}
           className="px-4 py-2 bg-gradient-to-r from-[#7C3AED] to-[#D946EF] text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
         >
           Run Diagnostic
         </button>
+        </div>
       </div>
 
       {/* Health Cards */}

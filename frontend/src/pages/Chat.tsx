@@ -117,7 +117,7 @@ export default function Chat() {
             {bannedUntil && new Date(bannedUntil).getFullYear() < 9999 && <p className="mt-1 text-sm">Ban expires at: {new Date(bannedUntil).toLocaleString()}</p>}
           </div>
         ) : (trustStatus?.action === 'warning' || warningCount > 0) && (
-          <div className="max-h-36 overflow-y-auto p-3 sm:p-4">
+          <div className="shrink-0 px-3 pt-3 sm:px-4 sm:pt-4">
             <WarningCard
               warningsCount={warningCount || 1}
               warningsLeft={trustStatus?.warnings_left ?? Math.max(0, warningLimit - warningCount)}
@@ -145,12 +145,12 @@ export default function Chat() {
 
       {/* Debate Panel */}
       {showDebatePanel && (
-        <div className="hidden md:block">
+        <div className="hidden xl:block">
           <DebatePanel isLoading={isLoading} verdict={debate?.verdict?.verdict} riskLevel={debate?.triage?.classification} reason={debate?.verdict?.reason} confidence={debate?.verdict?.confidence} />
         </div>
       )}
 
-      {showMobileAnalysis && <div className="fixed inset-0 z-[60] bg-black/60 p-0 backdrop-blur-sm md:hidden" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowMobileAnalysis(false); }}>
+      {showMobileAnalysis && <div className="fixed inset-0 z-[60] bg-black/60 p-0 backdrop-blur-sm xl:hidden" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowMobileAnalysis(false); }}>
         <section role="dialog" aria-modal="true" aria-label="Security analysis" className="absolute inset-x-0 bottom-0 max-h-[78dvh] overflow-y-auto rounded-t-2xl border border-[#2A2A38] bg-[#12121A] pb-[env(safe-area-inset-bottom)] shadow-2xl">
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#2A2A38] bg-[#12121A]/95 px-4 py-2 backdrop-blur"><span className="text-sm font-semibold text-[#E8E8F0]">Security Analysis</span><button type="button" onClick={() => setShowMobileAnalysis(false)} className="flex h-11 w-11 items-center justify-center rounded-lg text-[#8B8B9E] hover:bg-[#1A1A24]" aria-label="Close security analysis"><X className="h-5 w-5" /></button></div>
           <DebatePanel debate={debate} isVisible={showMobileAnalysis} />

@@ -38,9 +38,9 @@ export default function Navbar() {
         initial={{ y: -100 }}
         animate={{ y: 0 }}
         style={{
-          backgroundColor: scrolled ? 'rgba(10, 10, 15, 0.8)' : 'transparent',
+          backgroundColor: scrolled ? 'rgba(255, 255, 255, 0.94)' : 'transparent',
           backdropFilter: scrolled ? 'blur(16px)' : 'none',
-          borderBottom: scrolled ? '1px solid rgba(42, 42, 56, 0.5)' : '1px solid transparent',
+          borderBottom: scrolled ? '1px solid rgba(226, 232, 240, 0.9)' : '1px solid transparent',
         }}
       >
         <div className="max-w-7xl mx-auto px-6 lg:px-8">

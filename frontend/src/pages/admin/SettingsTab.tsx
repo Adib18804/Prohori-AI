@@ -70,7 +70,7 @@ export default function SettingsTab() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-[#E8E8F0] mb-2">Settings</h1>
           <p className="text-[#8B8B9E]">Configure system behavior and security parameters</p>
@@ -94,6 +94,10 @@ export default function SettingsTab() {
             Changing these settings affects all users system-wide. Proceed with caution.
           </div>
         </div>
+      </div>
+
+      <div className="rounded-xl border border-sky-300/20 bg-sky-300/[0.05] px-4 py-3 text-sm leading-6 text-sky-100">
+        UI preview: these settings currently stay in this page and are not saved to the server.
       </div>
 
       {/* Security Thresholds */}

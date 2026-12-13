@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Shield, Eye, Gavel, Zap, Lock } from "lucide-react";
+import { Shield, Eye, Gavel, Zap, Lock, KeyRound } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { Input, Label } from "@/components/ui/Input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
 
 const highlights = [
@@ -35,6 +36,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPasswordHelp, setShowPasswordHelp] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,7 +202,18 @@ export default function Login() {
             )}
 
             <div>
-              <Label htmlFor="password">Password</Label>
+              <div className="mb-1 flex items-center justify-between gap-3">
+                <Label htmlFor="password">Password</Label>
+                {isLogin && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPasswordHelp(true)}
+                    className="text-xs font-bold text-indigo-700 underline-offset-4 transition hover:text-cyan-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <Input
                 id="password"
                 type="password"
@@ -234,6 +247,27 @@ export default function Login() {
           </p>
         </motion.div>
       </div>
+
+      <Dialog open={showPasswordHelp} onOpenChange={setShowPasswordHelp}>
+        <DialogContent className="max-w-md rounded-2xl border-indigo-100 bg-white p-6 shadow-2xl">
+          <DialogHeader className="pr-8 text-left">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <DialogTitle className="text-xl font-extrabold text-slate-900">Password recovery</DialogTitle>
+            <DialogDescription className="pt-2 text-sm leading-6 text-slate-600">
+              Password reset is not configured in this app yet. Please contact your Prohori administrator to restore access.
+            </DialogDescription>
+          </DialogHeader>
+          <button
+            type="button"
+            onClick={() => setShowPasswordHelp(false)}
+            className="mt-2 min-h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
+          >
+            Back to sign in
+          </button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

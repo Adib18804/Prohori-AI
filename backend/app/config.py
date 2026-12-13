@@ -28,7 +28,14 @@ class Settings(BaseSettings):
     # AI Configuration (OpenAI)
     openai_api_key: Optional[str] = None
     anthropic_api_key: Optional[str] = None
-    embedding_model: str = "text-embedding-3-small"
+    embedding_model: str = "text-embedding-v4"
+
+    # Qwen / Alibaba Cloud Model Studio OpenAI-compatible API
+    qwen_api_key: Optional[str] = None
+    qwen_base_url: str = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+    qwen_model: str = "qwen-plus"
+    qwen_embedding_model: str = "qwen3.7-text-embedding"
+    qwen_embedding_dimensions: int = 1536
     
     # AI Configuration (Groq — FREE primary)
     groq_api_key: Optional[str] = None
@@ -43,6 +50,7 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
     serper_api_key: str = ""
     serper_base_url: str = "https://google.serper.dev/search"
 

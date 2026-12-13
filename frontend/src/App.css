@@ -4,28 +4,28 @@
 
 @layer base {
   :root {
-    --background: 240 20% 4.3%;        /* #0A0A0F */
-    --foreground: 240 25% 92.7%;       /* #E8E8F0 */
-    --surface: 240 18% 8.6%;           /* #12121A */
-    --surface-2: 240 16% 12.4%;        /* #1A1A24 */
-    --card: 240 18% 8.6%;
-    --card-foreground: 240 25% 92.7%;
-    --popover: 240 18% 8.6%;
-    --popover-foreground: 240 25% 92.7%;
-    --primary: 262.1 83.3% 57.8%;      /* #7C3AED */
+    --background: 232 44% 97%;
+    --foreground: 222 47% 11%;
+    --surface: 228 40% 99%;
+    --surface-2: 230 45% 95%;
+    --card: 228 40% 99%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 239 84% 67%;
     --primary-foreground: 0 0% 100%;
-    --accent: 292 84% 61%;             /* #D946EF */
+    --accent: 196 88% 45%;
     --accent-foreground: 0 0% 100%;
-    --secondary: 240 16% 12.4%;
-    --secondary-foreground: 240 25% 92.7%;
-    --muted: 240 16% 12.4%;
-    --muted-foreground: 240 11% 58.4%; /* #8B8B9E */
+    --secondary: 230 45% 95%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 230 45% 95%;
+    --muted-foreground: 215 16% 47%;
     --destructive: 0 84% 60%;          /* #EF4444 */
     --destructive-foreground: 0 0% 100%;
-    --border: 240 14% 19.2%;           /* #2A2A38 */
+    --border: 226 34% 88%;
     --input: 240 14% 19.2%;
-    --ring: 262.1 83.3% 57.8%;
-    --radius: 0.625rem;
+    --ring: 239 84% 67%;
+    --radius: 0.875rem;
   }
 }
 
@@ -190,11 +190,30 @@
 }
 
 .hero-orb-violet {
-  background: radial-gradient(circle, rgba(124, 58, 237, 0.4) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(79, 70, 229, 0.16) 0%, transparent 70%);
 }
 
 .hero-orb-magenta {
-  background: radial-gradient(circle, rgba(217, 70, 239, 0.3) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.10) 0%, transparent 70%);
+}
+
+.landing-hero {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 78% 48%, rgba(14, 165, 233, 0.10), transparent 38%),
+    radial-gradient(ellipse at 16% 24%, rgba(99, 102, 241, 0.10), transparent 42%),
+    linear-gradient(135deg, #f3f4fb 0%, #fbfcff 56%, #edf8fc 100%);
+}
+
+.landing-hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(79, 70, 229, 0.14) 0.7px, transparent 0.7px);
+  background-size: 24px 24px;
+  content: "";
+  mask-image: linear-gradient(to bottom, black, transparent 90%);
+  pointer-events: none;
 }
 
 /* Floating particles */
@@ -211,8 +230,8 @@
 /* Fine grid overlay */
 .fine-grid {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
   background-size: 32px 32px;
   mask-image: radial-gradient(ellipse 100% 80% at 50% 50%, black 0%, transparent 80%);
   -webkit-mask-image: radial-gradient(ellipse 100% 80% at 50% 50%, black 0%, transparent 80%);
@@ -243,11 +262,11 @@
 
 /* Premium gradient backgrounds */
 .gradient-premium {
-  background: linear-gradient(135deg, #7C3AED 0%, #D946EF 50%, #F59E0B 100%);
+  background: linear-gradient(135deg, #4F46E5 0%, #2563EB 100%);
 }
 
 .gradient-premium-soft {
-  background: linear-gradient(135deg, rgba(124, 58, 237, 0.15) 0%, rgba(217, 70, 239, 0.15) 100%);
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.08) 0%, rgba(37, 99, 235, 0.06) 100%);
 }
 
 /* Pricing cycle toggle pill */
@@ -320,8 +339,189 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, #7C3AED, #D946EF, #F59E0B);
+  background: linear-gradient(90deg, #4F46E5, #2563EB);
   transform-origin: 0%;
   z-index: 100;
   will-change: transform;
+}
+
+/* Prohori product skin: a quiet, high-contrast light theme shared by every route. */
+#root {
+  color-scheme: light;
+  background: #f3f4fb;
+  color: #0f172a;
+}
+
+#root [class~="bg-[#050509]"],
+#root [class~="bg-[#080910]"],
+#root [class~="bg-[#0A0A0F]"],
+#root [class~="bg-[#0D0D15]"],
+#root [class~="bg-[#101018]"],
+#root [class~="bg-[#10111a]"],
+#root [class~="bg-[#10111b]"],
+#root [class~="bg-[#11121c]"] {
+  background-color: #f3f4fb !important;
+}
+
+#root [class~="bg-[#12121A]"] {
+  background-color: #eff1ff !important;
+}
+
+#root [class~="bg-[#1A1A24]"],
+#root [class~="bg-[#2A2A38]"] {
+  background-color: #e7eaf8 !important;
+}
+#root [class~="bg-[#0A2E1A]"] { background-color: #ecfdf5 !important; }
+#root [class~="bg-[#2E0A0A]"] { background-color: #fef2f2 !important; }
+#root [class~="bg-[#431407]"] { background-color: #fff7ed !important; }
+#root [class~="bg-[#7F1D1D]"] { background-color: #fef2f2 !important; }
+
+#root [class~="bg-gray-950"],
+#root [class~="bg-gray-900"] { background-color: #ffffff !important; }
+#root [class~="bg-gray-800"] { background-color: #f1f5f9 !important; }
+#root [class~="bg-green-900/20"] { background-color: #ecfdf5 !important; }
+#root [class~="bg-red-950/40"] { background-color: #fef2f2 !important; }
+#root [class~="bg-amber-950/40"] { background-color: #fffbeb !important; }
+#root [class~="bg-emerald-950/40"] { background-color: #ecfdf5 !important; }
+
+#root [class~="border-[#2A2A38]"],
+#root [class~="border-[#1F1F2E]"],
+#root [class~="border-white/10"],
+#root [class~="border-white/15"],
+#root [class~="border-white/8"] {
+  border-color: #e2e8f0 !important;
+}
+#root [class~="border-gray-800"],
+#root [class~="border-gray-700"] { border-color: #e2e8f0 !important; }
+
+#root [class~="text-[#E8E8F0]"],
+#root [class~="text-[#F5F5FA]"] {
+  color: #0f172a !important;
+}
+
+#root [class~="text-[#8B8B9E]"],
+#root [class~="text-[#6B6B7E]"],
+#root [class~="text-slate-500"],
+#root [class~="text-slate-400"] {
+  color: #64748b !important;
+}
+
+#root [class~="text-[#C4C4D4]"],
+#root [class~="text-slate-300"] {
+  color: #475569 !important;
+}
+
+#root [class~="text-slate-200"] {
+  color: #334155 !important;
+}
+#root [class~="text-gray-100"],
+#root [class~="text-gray-400"] { color: #475569 !important; }
+#root [class~="text-slate-100"],
+#root [class~="text-amber-100"],
+#root [class~="text-amber-200"],
+#root [class~="text-sky-100"],
+#root [class~="text-sky-200"],
+#root [class~="text-emerald-200"],
+#root [class~="text-red-200"] { color: #334155 !important; }
+#root [class~="text-amber-300"] { color: #92400e !important; }
+
+#root [class~="text-[#D946EF]"],
+#root [class~="text-[#C4B5FD]"],
+#root [class~="text-[#7C3AED]"] {
+  color: #4f46e5 !important;
+}
+
+#root [class~="bg-gradient-to-r"][class~="from-[#7C3AED]"][class~="to-[#D946EF]"],
+#root [class~="bg-gradient-to-br"][class~="from-[#7C3AED]"][class~="to-[#D946EF]"] {
+  background-image: linear-gradient(135deg, #5b55df, #0891b2) !important;
+}
+#root [class~="from-violet-400"][class~="via-fuchsia-400"][class~="to-cyan-300"] {
+  background-image: linear-gradient(135deg, #4f46e5, #2563eb) !important;
+}
+
+#root [class~="bg-white/10"],
+#root [class~="bg-white/[.03]"],
+#root [class~="bg-white/[.04]"] {
+  background-color: #e8edfb !important;
+}
+
+#root [class~="bg-black/20"] {
+  background-color: #f3f4fb !important;
+}
+
+#root input[class~="text-white"],
+#root textarea[class~="text-white"] {
+  color: #0f172a !important;
+}
+
+#root input[class~="text-white"]::placeholder,
+#root textarea[class~="text-white"]::placeholder {
+  color: #64748b !important;
+}
+
+#root [class~="shadow-glow"],
+#root [class~="shadow-glow-sm"],
+#root [class~="shadow-2xl"],
+#root [class~="shadow-xl"] {
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08) !important;
+}
+
+#root .recharts-default-tooltip {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 0.75rem !important;
+  color: #0f172a !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1) !important;
+}
+#root .recharts-tooltip-label,
+#root .recharts-tooltip-item { color: #334155 !important; }
+#root [fill="#8B8B9E"] { fill: #64748b !important; }
+#root [stroke="#8B8B9E"] { stroke: #94a3b8 !important; }
+#root [stroke="#2A2A38"] { stroke: #e2e8f0 !important; }
+
+#root button,
+#root a,
+#root input,
+#root select,
+#root textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root button:focus-visible,
+#root a:focus-visible,
+#root input:focus-visible,
+#root select:focus-visible,
+#root textarea:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+#root input::placeholder,
+#root textarea::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+#root button:not(:disabled) {
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+#root h1,
+#root h2,
+#root h3 {
+  letter-spacing: -0.02em;
+}
+
+#root summary::marker { color: #4f46e5; }
+#root .grid-pattern {
+  opacity: 0.35;
+}
+
+@media (max-width: 640px) {
+  #root [class~="p-6"] { padding: 1.125rem; }
+  #root [class~="p-8"] { padding: 1.25rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }

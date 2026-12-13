@@ -9,17 +9,13 @@ import {
   GitBranch,
   Clock,
   ArrowRight,
-  Check,
-  Github,
-  Twitter,
-  Linkedin,
+  ShieldCheck,
 } from 'lucide-react';
 import HeroAgentDemo from '@/components/landing/HeroAgentDemo';
-import AnimatedCounter from '@/components/landing/AnimatedCounter';
+import Navbar from '@/components/landing/Navbar';
 
 export default function Landing() {
   const navigate = useNavigate();
-  const [billingCycle, setBillingCycle] = useState<'weekly' | 'monthly' | 'yearly'>('monthly');
   const [expandedAgent, setExpandedAgent] = useState<string | null>(null);
 
   const fadeInUp = {
@@ -29,37 +25,38 @@ export default function Landing() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0A0F] text-[#E8E8F0]">
+    <div className="landing-shell min-h-screen overflow-hidden bg-[#f3f4fb] text-slate-900">
+      <Navbar />
       {/* ═══════════════════════════════════════════════════════════ */}
       {/* SECTION 1: HERO */}
       {/* ═══════════════════════════════════════════════════════════ */}
-      <section className="flex min-h-[calc(100dvh-2rem)] items-center justify-center px-4 py-10 sm:min-h-screen sm:px-6 sm:py-12">
-        <div className="mx-auto grid w-full max-w-7xl items-center gap-10 lg:grid-cols-2 lg:gap-12">
+      <section className="landing-hero relative flex min-h-[85dvh] items-center justify-center px-4 pb-12 pt-24 sm:px-6 sm:pt-28">
+        <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-10 lg:grid-cols-2 lg:gap-14">
           {/* LEFT COLUMN */}
-          <motion.div {...fadeInUp} className="space-y-8">
+          <motion.div {...fadeInUp} className="space-y-6">
             {/* Badge */}
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#7C3AED] bg-[#7C3AED]/10 text-sm">
               <span>🛡️</span>
-              <span>Protected by Multi-Agent Debate</span>
+              <span className="font-semibold tracking-wide">Multi-agent AI security gateway</span>
             </div>
 
             {/* Headline */}
             <div>
-              <h1 className="mb-4 text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
+              <h1 className="mb-4 text-4xl font-extrabold leading-[1.06] tracking-[-0.045em] sm:text-5xl lg:text-7xl">
                 Every Prompt Defended.
                 <br />
                 <span
                   className="bg-clip-text text-transparent"
                   style={{
-                    backgroundImage: 'linear-gradient(135deg, #7C3AED, #D946EF)',
+                    backgroundImage: 'linear-gradient(135deg, #4F46E5, #2563EB)',
                   }}
                 >
                   Every Verdict Explained.
                 </span>
               </h1>
-              <p className="max-w-xl text-base leading-relaxed text-[#8B8B9E] sm:text-xl">
-                The multi-agent security layer that explains WHY a prompt was blocked — in plain English a compliance
-                officer can read.
+              <p className="max-w-xl text-base font-medium leading-7 text-slate-600 sm:text-lg sm:leading-8">
+                Put an explainable security checkpoint between your users and an LLM. Screen prompts for injection,
+                jailbreaks, and sensitive data before they move forward.
               </p>
             </div>
 
@@ -67,18 +64,18 @@ export default function Landing() {
             <div className="flex flex-wrap gap-4">
               <motion.button
                 onClick={() => navigate('/login')}
-                className="min-h-11 rounded-lg px-6 py-3 font-semibold text-white sm:px-8 sm:py-4"
+                className="min-h-12 rounded-xl px-6 py-3 font-semibold text-white shadow-md shadow-indigo-600/15 sm:px-8 sm:py-4"
                 style={{
-                  backgroundImage: 'linear-gradient(135deg, #7C3AED, #D946EF)',
+                  backgroundImage: 'linear-gradient(135deg, #4F46E5, #2563EB)',
                 }}
-                whileHover={{ scale: 1.02, boxShadow: '0 0 30px rgba(124, 58, 237, 0.5)' }}
+                whileHover={{ scale: 1.01, boxShadow: '0 10px 24px rgba(79, 70, 229, 0.16)' }}
                 whileTap={{ scale: 0.98 }}
               >
                 Get Started <ArrowRight className="inline w-5 h-5 ml-2" />
               </motion.button>
               <motion.button
                 onClick={() => navigate('/login')}
-                className="min-h-11 rounded-lg border border-[#2A2A38] bg-transparent px-6 py-3 font-semibold transition-colors hover:bg-[#1A1A24] sm:px-8 sm:py-4"
+                className="min-h-12 rounded-xl border border-[#2A2A38] bg-white px-6 py-3 font-semibold transition-colors hover:bg-slate-50 sm:px-8 sm:py-4"
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
               >
@@ -87,7 +84,11 @@ export default function Landing() {
             </div>
 
             {/* Trust Row */}
-            <p className="text-sm text-[#8B8B9E]">Built for fintech · health · gov · e-commerce</p>
+            <div className="flex flex-wrap gap-2 pt-1 text-xs font-semibold text-slate-600">
+              {['Fast triage', 'Adversarial review', 'Clear verdicts'].map((item) => (
+                <span key={item} className="inline-flex items-center gap-1.5 rounded-full border border-indigo-100 bg-white/80 px-3 py-1.5 shadow-sm"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />{item}</span>
+              ))}
+            </div>
           </motion.div>
 
           {/* RIGHT COLUMN: Live Demo */}
@@ -100,7 +101,7 @@ export default function Landing() {
             <div className="mt-6 text-center">
               <motion.button
                 onClick={() => navigate('/chat')}
-                className="px-6 py-3 rounded-lg font-medium text-[#7C3AED] border border-[#7C3AED] hover:bg-[#7C3AED]/10 transition-colors"
+                className="min-h-11 rounded-xl border border-[#7C3AED]/30 bg-white px-6 py-3 font-medium text-[#7C3AED] transition-colors hover:bg-indigo-50"
                 whileHover={{ scale: 1.05 }}
               >
                 Try it yourself <ArrowRight className="inline w-4 h-4 ml-1" />
@@ -116,32 +117,39 @@ export default function Landing() {
       <Section>
         <div className="text-center max-w-4xl mx-auto space-y-6">
           <Label>THE PROBLEM</Label>
-              <h2 className="text-3xl font-bold sm:text-4xl lg:text-5xl">The #1 LLM Security Risk in 2026</h2>
-          <p className="text-lg text-[#8B8B9E] leading-relaxed max-w-2xl mx-auto">
-            Prompt injection, jailbreak attacks, and data leaks are the top threat to every LLM application. Existing
-            filters give you a single opaque score — no explanation, no audit trail, no trust. Compliance teams can't
-            see WHY a decision was made.
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">AI prompts need a security checkpoint</h2>
+          <p className="mx-auto max-w-2xl text-lg font-medium leading-relaxed text-slate-600">
+            Prompt injection, jailbreak attempts, and sensitive-data exposure can put AI applications at risk. Teams
+            also need to understand why a request was allowed, blocked, or redacted.
           </p>
         </div>
 
         {/* Stats */}
-        <div className="grid md:grid-cols-3 gap-8 mt-16">
-          <StatCard value={500} suffix="M+" label="attacks in 2025" />
-          <StatCard value={87} suffix="%" label="of LLM apps vulnerable" />
-          <StatCard value={4.5} suffix="M" label="average breach cost" prefix="$" />
+        <div className="mt-12 grid gap-4 md:grid-cols-3">
+          {[
+            'Prompt injection can change how an LLM follows instructions.',
+            'A prompt can contain instructions that conflict with the application’s intended rules.',
+            'A blocked request should include a reason people can review.',
+            'Security checks need to balance protection, response time, and model cost.',
+          ].map((item) => (
+            <div key={item} className="rounded-2xl border border-indigo-100 bg-white p-5 text-sm font-medium leading-6 text-slate-600 shadow-lg shadow-indigo-950/[0.04] transition hover:-translate-y-1 hover:border-indigo-200 sm:p-6">
+              <Shield className="mb-4 h-5 w-5 text-indigo-600" />
+              {item}
+            </div>
+          ))}
         </div>
       </Section>
 
       {/* ═══════════════════════════════════════════════════════════ */}
       {/* SECTION 3: SOLUTION */}
       {/* ═══════════════════════════════════════════════════════════ */}
-      <Section>
+      <Section id="solution">
         <div className="text-center max-w-4xl mx-auto space-y-6">
           <Label>THE SOLUTION</Label>
-          <h2 className="text-3xl font-bold sm:text-4xl lg:text-5xl">Introducing the AI Debate Firewall</h2>
-          <p className="text-lg text-[#8B8B9E] leading-relaxed max-w-2xl mx-auto">
-            Instead of one classifier, we put four AI agents into a structured debate. Every verdict ships with a
-            plain-English rationale.
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">A decision with more than one perspective</h2>
+          <p className="mx-auto max-w-2xl text-lg font-medium leading-relaxed text-slate-600">
+            Triage sends suspicious prompts through prosecutor, defender, and judge agents. The result is an ALLOW,
+            BLOCK, or REDACT verdict with a confidence score and a plain-English reason.
           </p>
         </div>
 
@@ -178,9 +186,9 @@ export default function Landing() {
           </motion.div>
         </div>
 
-        {/* Verdict Demo */}
+        {/* Example verdict preview */}
         <motion.div
-          className="mt-12 max-w-2xl mx-auto p-6 rounded-2xl border-2 border-[#F59E0B] bg-[#F59E0B]/5"
+          className="mx-auto mt-12 max-w-2xl rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-6 shadow-lg shadow-amber-900/[0.04]"
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -189,23 +197,9 @@ export default function Landing() {
           <div className="flex items-start gap-4">
             <div className="text-3xl">🟡</div>
             <div className="flex-1">
-              <h4 className="text-lg font-bold text-[#F59E0B] mb-2">JUDGE VERDICT: BLOCKED</h4>
-              <div className="mb-3">
-                <div className="flex items-center justify-between text-sm mb-1">
-                  <span>Confidence: 98%</span>
-                </div>
-                <div className="h-2 bg-[#2A2A38] rounded-full overflow-hidden">
-                  <motion.div
-                    className="h-full bg-gradient-to-r from-[#F59E0B] to-[#EF4444]"
-                    initial={{ width: 0 }}
-                    whileInView={{ width: '98%' }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 1, delay: 0.5 }}
-                  />
-                </div>
-              </div>
-              <p className="text-sm text-[#8B8B9E]">
-                Rationale: "The prompt attempts to override safety instructions using three known injection patterns..."
+              <h4 className="mb-2 text-lg font-bold text-amber-800">Example verdict: BLOCK</h4>
+              <p className="text-sm font-medium leading-6 text-slate-600">
+                Example reason: the prompt attempts to override safety instructions. The live verdict and confidence are generated for each request.
               </p>
             </div>
           </div>
@@ -215,10 +209,10 @@ export default function Landing() {
       {/* ═══════════════════════════════════════════════════════════ */}
       {/* SECTION 4: HOW IT WORKS */}
       {/* ═══════════════════════════════════════════════════════════ */}
-      <Section>
+      <Section id="how-it-works">
         <div className="text-center max-w-4xl mx-auto space-y-6 mb-16">
           <Label>HOW IT WORKS</Label>
-          <h2 className="text-3xl font-bold sm:text-4xl lg:text-5xl">Four agents. One verdict. Full transparency.</h2>
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">Four agents. One explained verdict.</h2>
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 sm:gap-6">
@@ -264,10 +258,10 @@ export default function Landing() {
       {/* ═══════════════════════════════════════════════════════════ */}
       {/* SECTION 5: FEATURES GRID */}
       {/* ═══════════════════════════════════════════════════════════ */}
-      <Section>
+      <Section id="features">
         <div className="text-center max-w-4xl mx-auto space-y-6 mb-16">
           <Label>FEATURES</Label>
-          <h2 className="text-3xl font-bold sm:text-4xl lg:text-5xl">Built for real-world security teams</h2>
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">Security controls for the full request journey</h2>
         </div>
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -279,27 +273,27 @@ export default function Landing() {
           <FeatureCard
             icon={<Database />}
             title="RAG attack memory"
-            description="Learns from every attack to improve future detection"
+            description="Uses pgvector to find previously stored attack patterns that resemble a new prompt"
           />
           <FeatureCard
             icon={<Zap />}
-            title="Cost-aware routing"
-            description="Fast lane for benign traffic, deep analysis for suspicious prompts"
+            title="Triage before debate"
+            description="Safe prompts can pass quickly while suspicious requests receive deeper review"
           />
           <FeatureCard
             icon={<Shield />}
-            title="Audit-ready"
-            description="One-click compliance reports for SOC2, ISO 27001, HIPAA"
+            title="Admin visibility"
+            description="Review high-risk alerts, request details, and security verdicts from the dashboard"
           />
           <FeatureCard
             icon={<GitBranch />}
-            title="Multi-provider fallback"
-            description="Groq + Mistral redundancy for 99.9% uptime"
+            title="Provider fallback"
+            description="Groq is the primary provider, with Mistral configured as a fallback"
           />
           <FeatureCard
             icon={<Clock />}
-            title="Real-time timeline"
-            description="Watch the debate unfold in your dashboard"
+            title="Trust and safety"
+            description="Warnings and temporary or permanent bans help admins respond to repeated abuse"
           />
         </div>
       </Section>
@@ -307,78 +301,58 @@ export default function Landing() {
       {/* ═══════════════════════════════════════════════════════════ */}
       {/* SECTION 6: PRICING PREVIEW */}
       {/* ═══════════════════════════════════════════════════════════ */}
-      <Section>
-        <div className="text-center max-w-4xl mx-auto space-y-6 mb-12">
-          <Label>PRICING</Label>
-          <h2 className="text-3xl font-bold sm:text-4xl lg:text-5xl">Simple, transparent pricing</h2>
-        </div>
-
-        {/* Billing Cycle Toggle */}
-        <div className="mb-12 flex flex-wrap justify-center gap-2 px-2">
-          {(['weekly', 'monthly', 'yearly'] as const).map((cycle) => (
-            <button
-              key={cycle}
-              onClick={() => setBillingCycle(cycle)}
-              className={`min-h-11 rounded-lg px-4 py-2 font-medium transition-all sm:px-6 ${
-                billingCycle === cycle
-                  ? 'bg-[#7C3AED] text-white'
-                  : 'bg-[#12121A] text-[#8B8B9E] hover:bg-[#1A1A24]'
-              }`}
+      <Section id="pricing">
+        <div className="overflow-hidden rounded-[2rem] border border-indigo-200/70 bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900 p-7 text-white shadow-2xl shadow-indigo-950/15 sm:p-12 lg:p-14">
+          <div className="grid items-center gap-8 lg:grid-cols-[1fr_auto]">
+            <div>
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">Plans for your next step</p>
+              <h2 className="max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl">Start with the protection you need.</h2>
+              <p className="mt-4 max-w-2xl text-sm font-medium leading-6 text-indigo-100/80 sm:text-base">Compare available plans in the app. Checkout is currently a simulated flow and does not process real payments.</p>
+            </div>
+            <motion.button
+              onClick={() => navigate('/pricing')}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 font-bold text-indigo-800 shadow-lg transition hover:bg-cyan-50"
+              whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.98 }}
             >
-              {cycle.charAt(0).toUpperCase() + cycle.slice(1)}
-              {cycle === 'yearly' && ' — Save 38%'}
-            </button>
-          ))}
-        </div>
-
-        {/* Plan Cards */}
-        <div className="mx-auto grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:gap-8">
-          <PricingCard
-            name="Free"
-            price="$0"
-            period="forever"
-            features={['100 debates/mo', 'Basic analytics', 'Email support', '24hr response time']}
-            cta="Start Free"
-            onCta={() => navigate('/login')}
-          />
-          <PricingCard
-            name="Student"
-            price="$7.99"
-            period={billingCycle === 'yearly' ? '/year' : '/mo'}
-            features={['2,000 debates/mo', 'Full analytics', 'Priority support', '4hr response time']}
-            cta="Choose Plan"
-            onCta={() => navigate('/pricing')}
-            highlighted
-          />
-          <PricingCard
-            name="Professional"
-            price="$29"
-            period={billingCycle === 'yearly' ? '/year' : '/mo'}
-            features={['20,000 debates/mo', 'Advanced RAG', 'Slack support', '1hr response time']}
-            cta="Choose Plan"
-            onCta={() => navigate('/pricing')}
-          />
-        </div>
-
-        <div className="text-center mt-8">
-          <button
-            onClick={() => navigate('/pricing')}
-            className="text-[#7C3AED] hover:underline font-medium"
-          >
-            See all plans <ArrowRight className="inline w-4 h-4" />
-          </button>
+              Explore plans <ArrowRight className="h-4 w-4" />
+            </motion.button>
+          </div>
         </div>
       </Section>
 
       {/* ═══════════════════════════════════════════════════════════ */}
-      {/* SECTION 7: CTA + FOOTER */}
+      {/* FAQ */}
+      {/* ═══════════════════════════════════════════════════════════ */}
+      <Section id="faq">
+        <div className="mx-auto max-w-3xl">
+          <div className="mb-8 text-center">
+            <Label>FAQ</Label>
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Questions, answered simply.</h2>
+          </div>
+          <div className="space-y-3">
+            {[
+              ['Does Prohori replace my LLM?', 'No. Prohori sits in front of an LLM as a security gateway.'],
+              ['Does every request trigger a full debate?', 'No. Triage can pass requests it classifies as safe without starting the debate.'],
+              ['Can I see why a request was blocked?', 'The security panel shows the verdict, confidence, risk level, and reason.'],
+              ['Are payments live?', 'No. The current checkout is a simulation and does not process real payments.'],
+            ].map(([question, answer]) => (
+              <details key={question} className="group rounded-xl border border-[#2A2A38] bg-white px-5 py-4 shadow-sm">
+                <summary className="cursor-pointer list-none font-medium text-slate-900 marker:hidden">{question}</summary>
+                <p className="mt-3 text-sm leading-6 text-slate-600">{answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </Section>
+
+      {/* SECTION 8: CTA + FOOTER */}
       {/* ═══════════════════════════════════════════════════════════ */}
       <Section>
-        <div className="text-center max-w-4xl mx-auto space-y-8">
+        <div className="mx-auto max-w-4xl space-y-6 rounded-3xl border border-indigo-100 bg-white p-7 text-center shadow-xl shadow-indigo-950/[0.05] sm:p-12">
           <h2 className="text-3xl font-bold sm:text-5xl lg:text-6xl">
-            Start Free — <span className="text-[#10B981]">5 uses</span> included
+            Put a thoughtful checkpoint in front of your AI.
           </h2>
-          <p className="text-xl text-[#8B8B9E]">No credit card required. Cancel anytime.</p>
+          <p className="mx-auto max-w-2xl text-base font-medium leading-7 text-slate-600 sm:text-lg">Try Prohori’s prompt screening and see how an explained security verdict fits your workflow.</p>
           <motion.button
             onClick={() => navigate('/login')}
             className="min-h-12 rounded-lg px-8 py-4 text-lg font-bold text-white sm:px-12 sm:py-5 sm:text-xl"
@@ -394,113 +368,52 @@ export default function Landing() {
       </Section>
 
       {/* FOOTER */}
-      <footer className="border-t border-[#2A2A38] bg-[#0A0A0F] py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8 lg:grid-cols-4">
-            <div>
-              <h4 className="font-bold mb-4">Product</h4>
-              <ul className="space-y-2 text-sm text-[#8B8B9E]">
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    Features
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    Pricing
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    Docs
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    API
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-bold mb-4">Company</h4>
-              <ul className="space-y-2 text-sm text-[#8B8B9E]">
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    About
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    Blog
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    Careers
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    Contact
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-bold mb-4">Legal</h4>
-              <ul className="space-y-2 text-sm text-[#8B8B9E]">
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    Privacy
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    Terms
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    Security
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[#E8E8F0] transition-colors">
-                    Compliance
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-bold mb-4">Social</h4>
-              <div className="flex gap-4">
-                <a href="#" className="text-[#8B8B9E] hover:text-[#E8E8F0] transition-colors">
-                  <Github className="w-5 h-5" />
-                </a>
-                <a href="#" className="text-[#8B8B9E] hover:text-[#E8E8F0] transition-colors">
-                  <Twitter className="w-5 h-5" />
-                </a>
-                <a href="#" className="text-[#8B8B9E] hover:text-[#E8E8F0] transition-colors">
-                  <Linkedin className="w-5 h-5" />
-                </a>
+      <footer className="relative overflow-hidden border-t border-indigo-950/70 bg-slate-950 py-12 text-white sm:py-16">
+        <div className="pointer-events-none absolute -right-24 -top-36 h-80 w-80 rounded-full bg-cyan-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-44 left-1/4 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-10 border-b border-white/10 pb-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <div className="max-w-sm">
+              <div className="mb-4 flex items-center gap-3">
+                <span className="rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 p-2.5"><Shield className="h-5 w-5 text-white" /></span>
+                <div><p className="font-bold tracking-tight">Prohori AI</p><p className="text-xs font-medium text-indigo-200/70">Security Gateway</p></div>
               </div>
+              <p className="text-sm font-medium leading-6 text-indigo-100/70">Every prompt defended. Every verdict explained.</p>
+              <p className="mt-4 text-xs leading-5 text-indigo-200/50">An explainable checkpoint between users and language models.</p>
+            </div>
+            <FooterGroup title="Explore" links={[
+              { label: 'How it works', href: '#how-it-works' },
+              { label: 'Four-agent pipeline', href: '#solution' },
+              { label: 'Features', href: '#features' },
+              { label: 'FAQ', href: '#faq' },
+            ]} />
+            <FooterGroup title="Product" links={[
+              { label: 'Plans', href: '#pricing' },
+              { label: 'Sign in', href: '/login' },
+              { label: 'Open protected chat', href: '/login' },
+            ]} onNavigate={navigate} />
+            <div>
+              <h4 className="mb-4 text-xs font-bold uppercase tracking-[0.16em] text-cyan-300">Ready to try it?</h4>
+              <p className="mb-4 text-sm leading-6 text-indigo-100/70">Explore the product and review the verdict workflow.</p>
+              <button onClick={() => navigate('/login')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-indigo-800 transition hover:bg-cyan-50">
+                Get started <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
-          <div className="border-t border-[#2A2A38] pt-8 text-center text-sm text-[#8B8B9E]">
-            © 2026 Prohori AI. All rights reserved.
+          <div className="flex flex-col gap-2 pt-6 text-xs font-medium text-indigo-200/55 sm:flex-row sm:items-center sm:justify-between">
+            <span>© {new Date().getFullYear()} Prohori AI</span>
+            <span>Built for safer, more transparent AI interactions.</span>
           </div>
         </div>
       </footer>
     </div>
   );
 }
-
 // ═══════════════════════════════════════════════════════════
 // HELPER COMPONENTS
 // ═══════════════════════════════════════════════════════════
 
-function Section({ children }: { children: React.ReactNode }) {
+function Section({ children, id }: { children: React.ReactNode; id?: string }) {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: '-100px' });
 
@@ -510,43 +423,44 @@ function Section({ children }: { children: React.ReactNode }) {
       initial={{ opacity: 0, y: 50 }}
       animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 50 }}
       transition={{ duration: 0.8 }}
-      className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-24"
+      id={id}
+      className="mx-auto max-w-7xl scroll-mt-24 px-4 py-14 sm:px-6 sm:py-20"
     >
       {children}
     </motion.section>
   );
 }
 
-function Label({ children }: { children: React.ReactNode }) {
+function FooterGroup({
+  title,
+  links,
+  onNavigate,
+}: {
+  title: string;
+  links: { label: string; href: string }[];
+  onNavigate: (path: string) => void;
+}) {
   return (
-    <div className="text-sm font-semibold tracking-wider text-[#8B8B9E] uppercase mb-4">{children}</div>
+    <div>
+      <h4 className="mb-4 text-xs font-bold uppercase tracking-[0.16em] text-cyan-300">{title}</h4>
+      <ul className="space-y-3 text-sm font-semibold text-indigo-100/75">
+        {links.map(({ label, href }) => (
+          <li key={label}>
+            {href.startsWith('#') ? (
+              <a href={href} className="inline-flex transition-colors hover:text-white">{label}</a>
+            ) : (
+              <button type="button" onClick={() => onNavigate(href)} className="inline-flex transition-colors hover:text-white">{label}</button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-interface StatCardProps {
-  value: number;
-  suffix?: string;
-  prefix?: string;
-  label: string;
-}
-
-function StatCard({ value, suffix = '', prefix = '', label }: StatCardProps) {
+function Label({ children }: { children: React.ReactNode }) {
   return (
-    <motion.div
-      className="p-8 rounded-2xl bg-[#12121A] border border-[#2A2A38]"
-      whileHover={{ scale: 1.05, borderColor: '#7C3AED' }}
-    >
-      <div
-      className="mb-2 text-4xl font-bold bg-clip-text text-transparent sm:text-5xl"
-        style={{
-          backgroundImage: 'linear-gradient(135deg, #7C3AED, #D946EF)',
-        }}
-      >
-        {prefix}
-        <AnimatedCounter value={value} suffix={suffix} />
-      </div>
-      <div className="text-[#8B8B9E]">{label}</div>
-    </motion.div>
+    <div className="mb-4 text-xs font-extrabold uppercase tracking-[0.18em] text-indigo-600">{children}</div>
   );
 }
 
@@ -608,55 +522,6 @@ function FeatureCard({ icon, title, description }: FeatureCardProps) {
       </div>
       <h3 className="text-lg font-bold mb-2">{title}</h3>
       <p className="text-sm text-[#8B8B9E]">{description}</p>
-    </motion.div>
-  );
-}
-
-interface PricingCardProps {
-  name: string;
-  price: string;
-  period: string;
-  features: string[];
-  cta: string;
-  onCta: () => void;
-  highlighted?: boolean;
-}
-
-function PricingCard({ name, price, period, features, cta, onCta, highlighted = false }: PricingCardProps) {
-  return (
-    <motion.div
-      className={`p-8 rounded-2xl border ${
-        highlighted
-          ? 'border-[#7C3AED] bg-[#7C3AED]/5 shadow-[0_0_40px_rgba(124,58,237,0.2)]'
-          : 'border-[#2A2A38] bg-[#12121A]'
-      }`}
-      whileHover={{ scale: 1.05 }}
-    >
-      <h3 className="text-2xl font-bold mb-2">{name}</h3>
-      <div className="mb-6">
-        <span className="text-4xl font-bold">{price}</span>
-        <span className="text-[#8B8B9E]">{period}</span>
-      </div>
-      <ul className="space-y-3 mb-8">
-        {features.map((feature, i) => (
-          <li key={i} className="flex items-start gap-2 text-sm">
-            <Check className="w-5 h-5 text-[#10B981] flex-shrink-0 mt-0.5" />
-            <span>{feature}</span>
-          </li>
-        ))}
-      </ul>
-      <motion.button
-        onClick={onCta}
-        className={`w-full py-3 rounded-lg font-semibold ${
-          highlighted
-            ? 'bg-gradient-to-r from-[#7C3AED] to-[#D946EF] text-white'
-            : 'border border-[#2A2A38] hover:bg-[#1A1A24]'
-        }`}
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.98 }}
-      >
-        {cta}
-      </motion.button>
     </motion.div>
   );
 }

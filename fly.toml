@@ -1,0 +1,5 @@
+app = "prohori-ai-backend"
+primary_region = "sin"
+
+[experimental]
+  allowed_public_ports = [8080]
