@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, ShieldAlert, Activity, RefreshCw, MessagesSquare } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { MetricCard } from '@/components/ui/MetricCard';
 
-const API_BASE = '/api/v1';
+const API_BASE = API_BASE_URL;
 
 interface MyAnalytics {
   total_requests: number;

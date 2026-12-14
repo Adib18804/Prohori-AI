@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 import time
 import uuid
 import structlog
@@ -36,26 +37,26 @@ structlog.configure(
 logger = structlog.get_logger(__name__)
 
 settings = get_settings()
+if settings.environment.lower() == "production":
+    if settings.jwt_secret == "change_me_in_production":
+        raise RuntimeError("JWT_SECRET must be set to a unique secret in production.")
+    if "localhost" in settings.database_url or "password@" in settings.database_url:
+        raise RuntimeError("DATABASE_URL must point to the production PostgreSQL database.")
+api_docs_enabled = settings.environment.lower() == "development" or settings.public_api_docs
 
 # Create FastAPI app
 app = FastAPI(
     title="Prohori AI Security Gateway",
     description="Multi-agent explainable AI security layer for LLM applications",
     version="1.0.0",
-    docs_url="/docs" if settings.environment == "development" else None,
-    redoc_url="/redoc" if settings.environment == "development" else None,
+    docs_url="/docs" if api_docs_enabled else None,
+    redoc_url="/redoc" if api_docs_enabled else None,
 )
 
 # Add middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        # Docker Compose publishes the production frontend on port 5174.
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
-    ],
+    allow_origins=[origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -66,7 +67,7 @@ app.add_middleware(RequestContextMiddleware)
 if settings.environment == "production":
     app.add_middleware(
         TrustedHostMiddleware,
-        allowed_hosts=["*.prohori.ai", "localhost", "127.0.0.1"]
+        allowed_hosts=[host.strip() for host in settings.allowed_hosts.split(",") if host.strip()]
     )
 
 # Add routers
@@ -141,14 +142,25 @@ async def root():
 
 @app.get("/api/v1/health")
 async def health_check():
-    """Detailed health check"""
+    """Check that the API process can reach its configured database."""
+    from app.database.session import engine
+
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unhealthy", "database": "unavailable"},
+        )
+
     return {
         "status": "healthy",
         "timestamp": time.time(),
         "version": "1.0.0",
         "environment": settings.environment,
-        "database": "connected",  # TODO: Add actual DB health check
-        "ai_services": "available"  # TODO: Add actual AI service check
+        "database": "connected",
+        "ai_services": "configured" if any((settings.groq_api_key, settings.nova_api_key, settings.qwen_api_key, settings.mistral_api_key)) else "not_configured",
     }
 
 if __name__ == "__main__":

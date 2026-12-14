@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { DollarSign, TrendingUp, Users, Percent } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 
 interface RevenueData {
   mrr_cents: number;
@@ -30,7 +31,7 @@ export default function RevenueTab() {
 
   const loadRevenue = async () => {
     try {
-      const res = await fetch('http://localhost:8000/api/v1/admin/revenue', {
+      const res = await fetch(`${API_BASE_URL}/admin/revenue`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await res.json();

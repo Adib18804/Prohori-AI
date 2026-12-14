@@ -7,6 +7,7 @@ import { Switch } from '@/components/ui/switch';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Save, Lock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 
 export default function SettingsTab() {
   const { token, user } = useAuth();
@@ -21,7 +22,7 @@ export default function SettingsTab() {
 
   const loadSettings = async () => {
     try {
-      const res = await fetch('http://localhost:8000/api/v1/admin/settings', {
+      const res = await fetch(`${API_BASE_URL}/admin/settings`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -36,7 +37,7 @@ export default function SettingsTab() {
     setLoading(true);
     setSaved(false);
     try {
-      await fetch('http://localhost:8000/api/v1/admin/settings', {
+      await fetch(`${API_BASE_URL}/admin/settings`, {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${token}`,

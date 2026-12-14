@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { API_BASE_URL } from '@/config/api';
 
 interface Message {
   id: string;
@@ -49,7 +50,7 @@ export function useChat(sessionId: string) {
       setDebate(null);
 
       try {
-        const response = await fetch('http://localhost:8000/api/v1/protect', {
+        const response = await fetch(`${API_BASE_URL}/protect`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

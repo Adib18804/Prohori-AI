@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Database, Cpu, Activity, Clock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 
 export default function SystemTab() {
   const { token } = useAuth();
@@ -21,7 +22,7 @@ export default function SystemTab() {
 
   const loadHealth = async () => {
     try {
-      const res = await fetch('http://localhost:8000/api/v1/admin/system/health', {
+      const res = await fetch(`${API_BASE_URL}/admin/system/health`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -33,7 +34,7 @@ export default function SystemTab() {
 
   const loadCosts = async () => {
     try {
-      const res = await fetch('http://localhost:8000/api/v1/admin/metrics/costs', {
+      const res = await fetch(`${API_BASE_URL}/admin/metrics/costs`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();

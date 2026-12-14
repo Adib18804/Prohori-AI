@@ -2,8 +2,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Code2, KeyRound, ShieldCheck } from 'lucide-react';
 import Navbar from '@/components/landing/Navbar';
+import { API_ORIGIN } from '@/config/api';
 
-const requestExample = `const response = await fetch('http://localhost:8000/v1/security/check', {
+const requestExample = `const PROHORI_API_BASE_URL = '${API_ORIGIN}';
+const response = await fetch(PROHORI_API_BASE_URL + '/v1/security/check', {
   method: 'POST',
   headers: {
     'Authorization': 'Bearer ' + process.env.PROHORI_API_KEY,
@@ -28,7 +30,7 @@ if (result.verdict === 'ALLOW') {
   // BLOCK / REDACT: follow your application's policy; do not pass unchecked input.
 }`;
 
-const shellExample = `curl -X POST http://localhost:8000/v1/security/check \\
+const shellExample = `curl -X POST ${API_ORIGIN}/v1/security/check \\
   -H "Authorization: Bearer $PROHORI_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"prompt":"Explain what a firewall does.","language":"en"}'`;
@@ -100,8 +102,8 @@ export default function Developers() {
         </motion.section>
 
         <div className="mt-8 flex flex-wrap gap-3">
-          <button onClick={() => window.open('http://localhost:8000/docs', '_blank', 'noopener,noreferrer')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700">
-            Open local API docs <ArrowRight className="h-4 w-4" />
+          <button onClick={() => window.open(`${API_ORIGIN}/docs`, '_blank', 'noopener,noreferrer')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700">
+            Open API docs <ArrowRight className="h-4 w-4" />
           </button>
           <button onClick={() => navigate('/chat')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50">
             Try the chat demo

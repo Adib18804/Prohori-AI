@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, CalendarDays, CheckCircle2, CreditCard, Loader2, Shield, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 
-const API = 'http://localhost:8000/api/v1';
+const API = API_BASE_URL;
 type Usage = { plan_code: string; plan_name: string; monthly_debates: number; debates_used: number; debates_remaining: number; usage_percent: number; reset_date: string | null };
 type Subscription = { plan_code: string; plan_name: string; status: string; current_period_end: string | null };
 

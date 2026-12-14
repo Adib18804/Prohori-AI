@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # Environment
     environment: str = "development"
     log_level: str = "INFO"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
+    allowed_hosts: str = "*.prohori.ai,localhost,127.0.0.1"
+    public_api_docs: bool = False
     
     # Database
     database_url: str = "postgresql://postgres:password@localhost:5432/prohori"

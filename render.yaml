@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: prohori-ai-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PUBLIC_API_DOCS
+        value: "true"
+      - key: ENABLE_RAG_MEMORY
+        value: "false"
+      - key: ALLOWED_HOSTS
+        value: prohori-ai-backend.onrender.com,localhost,127.0.0.1
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false

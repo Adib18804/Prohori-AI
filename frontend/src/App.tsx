@@ -19,6 +19,7 @@ import Pricing from '@/pages/Pricing';
 import Billing from '@/pages/Billing';
 import LandingOrDashboard from '@/pages/LandingOrDashboard';
 import Developers from '@/pages/Developers';
+import ApiDocsPage from '@/pages/ApiDocsPage';
 import PrivacyPolicy from '@/pages/legal/PrivacyPolicy';
 import TermsOfService from '@/pages/legal/TermsOfService';
 import SecurityOverview from '@/pages/legal/SecurityOverview';
@@ -64,6 +65,7 @@ function App() {
               <Route path="/terms" element={<TermsOfService />} />
               <Route path="/security" element={<SecurityOverview />} />
               <Route path="/developers" element={<Developers />} />
+              <Route path="/api-docs" element={<ApiDocsPage />} />
               <Route path="/pricing" element={<Pricing />} />
 
               {/* Dedicated Super Admin Control Room */}

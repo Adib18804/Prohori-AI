@@ -19,6 +19,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/Badge';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 import UserDetailModal from './UserDetailModal';
 
 interface User {
@@ -71,7 +72,7 @@ export default function UsersTab() {
       if (statusFilter !== '') params.append('is_active', statusFilter);
       if (search) params.append('q', search);
 
-      const res = await fetch(`/api/v1/admin/users?${params}`, {
+      const res = await fetch(`${API_BASE_URL}/admin/users?${params}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -102,7 +103,7 @@ export default function UsersTab() {
 
   const handleToggleStatus = async (user: User) => {
     try {
-      const res = await fetch(`/api/v1/admin/users/${user.id}`, {
+      const res = await fetch(`${API_BASE_URL}/admin/users/${user.id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -121,7 +122,7 @@ export default function UsersTab() {
 
   const handleChangePlan = async (userId: string, newPlan: string) => {
     try {
-      const res = await fetch(`/api/v1/admin/users/${userId}`, {
+      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -140,7 +141,7 @@ export default function UsersTab() {
 
   const handleChangeRole = async (userId: string, newRole: string) => {
     try {
-      const res = await fetch(`/api/v1/admin/users/${userId}`, {
+      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -162,7 +163,7 @@ export default function UsersTab() {
       return;
     }
     try {
-      const res = await fetch(`/api/v1/admin/users/${userId}`, {
+      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });

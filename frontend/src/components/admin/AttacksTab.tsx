@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Shield, AlertTriangle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 
 export default function AttacksTab() {
   const { token } = useAuth();
@@ -14,7 +15,7 @@ export default function AttacksTab() {
 
   const loadAttacks = async () => {
     try {
-      const res = await fetch('http://localhost:8000/api/v1/admin/metrics/attacks', {
+      const res = await fetch(`${API_BASE_URL}/admin/metrics/attacks`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await res.json();

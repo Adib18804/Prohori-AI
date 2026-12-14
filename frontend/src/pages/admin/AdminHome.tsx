@@ -15,10 +15,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-const API_BASE = '/api/v1';
+const API_BASE = API_BASE_URL;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

@@ -3,6 +3,7 @@ import { Search, Eye, AlertTriangle, Ban, X, CheckCircle, XCircle } from 'lucide
 import DataTable from '@/components/admin/DataTable';
 import UserDetailModal from '@/components/admin/UserDetailModal';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -134,7 +135,7 @@ function BanModal({ state, token, onClose, onSuccess, onError, onRefresh }: BanM
       }
 
       const res = await fetch(
-        `http://localhost:8000/api/v1/admin/users/${state.user!.id}/ban`,
+        `${API_BASE_URL}/admin/users/${state.user!.id}/ban`,
         {
           method: 'POST',
           headers: {
@@ -313,7 +314,7 @@ export default function UsersTab() {
   const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await fetch('http://localhost:8000/api/v1/admin/users', {
+      const response = await fetch(`${API_BASE_URL}/admin/users`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (response.ok) {
@@ -336,7 +337,7 @@ export default function UsersTab() {
     setActionLoading((prev) => ({ ...prev, [`warn-${user.id}`]: true }));
     try {
       const res = await fetch(
-        `http://localhost:8000/api/v1/admin/users/${user.id}/warn`,
+        `${API_BASE_URL}/admin/users/${user.id}/warn`,
         {
           method: 'POST',
           headers: {

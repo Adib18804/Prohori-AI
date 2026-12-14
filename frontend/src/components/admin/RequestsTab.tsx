@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 
 export default function RequestsTab() {
   const { token } = useAuth();
@@ -13,7 +14,7 @@ export default function RequestsTab() {
 
   const loadMetrics = async () => {
     try {
-      const res = await fetch('http://localhost:8000/api/v1/admin/metrics/requests?days=30', {
+      const res = await fetch(`${API_BASE_URL}/admin/metrics/requests?days=30`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await res.json();

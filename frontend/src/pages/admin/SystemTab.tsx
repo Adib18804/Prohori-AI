@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Activity, Database, Zap, AlertCircle, CheckCircle, Clock, DollarSign } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 
 interface HealthCardProps {
   service: string;
@@ -90,7 +91,7 @@ export default function SystemTab() {
   const fetchHealth = async () => {
     try {
       setLoading(true);
-      const response = await fetch('http://localhost:8000/api/v1/health', {
+      const response = await fetch(`${API_BASE_URL}/health`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },

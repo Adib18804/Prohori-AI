@@ -1,4 +1,4 @@
-const API_BASE = '/api/v1';
+import { API_BASE_URL, apiUrl } from '@/config/api';
 
 export interface ProtectRequest {
   message: string;
@@ -47,7 +47,7 @@ class APIClient {
   }
 
   async protect(request: ProtectRequest, token: string): Promise<ProtectResponse> {
-    const response = await fetch(`${API_BASE}/protect`, {
+    const response = await fetch(`${API_BASE_URL}/protect`, {
       method: 'POST',
       headers: this.getHeaders(token),
       body: JSON.stringify(request),
@@ -61,7 +61,7 @@ class APIClient {
   }
 
   async getDebate(debateId: string, token: string): Promise<DebateTranscript> {
-    const response = await fetch(`${API_BASE}/debates/${debateId}`, {
+    const response = await fetch(`${API_BASE_URL}/debates/${debateId}`, {
       headers: this.getHeaders(token),
     });
 
@@ -73,7 +73,7 @@ class APIClient {
   }
 
   async getAnalytics(days: number, token: string): Promise<any> {
-    const response = await fetch(`${API_BASE}/analytics?days=${days}`, {
+    const response = await fetch(`${API_BASE_URL}/analytics?days=${days}`, {
       headers: this.getHeaders(token),
     });
 
@@ -85,7 +85,7 @@ class APIClient {
   }
 
   async getIncidents(token: string, skip = 0, limit = 50): Promise<any[]> {
-    const response = await fetch(`${API_BASE}/incidents?skip=${skip}&limit=${limit}`, {
+    const response = await fetch(`${API_BASE_URL}/incidents?skip=${skip}&limit=${limit}`, {
       headers: this.getHeaders(token),
     });
 
@@ -97,7 +97,7 @@ class APIClient {
   }
 
   async getHealth(): Promise<any> {
-    const response = await fetch(`${API_BASE}/health`);
+    const response = await fetch(apiUrl('/api/v1/health'));
     return response.json();
   }
 }
