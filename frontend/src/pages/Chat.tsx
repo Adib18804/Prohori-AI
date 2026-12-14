@@ -10,9 +10,11 @@ import WarningCard from '@/components/chat/WarningCard';
 import { useConversations } from '@/hooks/useConversations';
 import { useChat } from '@/hooks/useChat';
 import { useOpenWorkspaceNavigation } from '@/contexts/WorkspaceNavigationContext';
+import { useNavigate } from 'react-router-dom';
 
 export default function Chat() {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
   const openWorkspaceNavigation = useOpenWorkspaceNavigation();
   const { conversations, activeId, createConversation, selectConversation } = useConversations();
   const { messages, isLoading, debate, trustStatus, sendMessage, clearTrustStatus } = useChat(activeId);
@@ -33,6 +35,15 @@ export default function Chat() {
         const response = await fetch('http://localhost:8000/api/v1/auth/me', {
           headers: { Authorization: `Bearer ${token}` },
         });
+        if (response.status === 401) {
+          if (!active) return;
+          logout();
+          navigate('/login', {
+            replace: true,
+            state: { notice: 'Your session expired. Sign in again to continue.' },
+          });
+          return;
+        }
         if (!response.ok) return;
         const payload = await response.json();
         const profile = payload.user ?? payload;
@@ -53,7 +64,7 @@ export default function Chat() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [token]);
+  }, [token, logout, navigate]);
 
   useEffect(() => {
     if (!showConvList && !showMobileAnalysis) return;
@@ -159,7 +170,13 @@ export default function Chat() {
       {showMobileAnalysis && <div className="fixed inset-0 z-[60] bg-black/60 p-0 backdrop-blur-sm xl:hidden" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowMobileAnalysis(false); }}>
         <section role="dialog" aria-modal="true" aria-label="Security analysis" className="absolute inset-x-0 bottom-0 max-h-[78dvh] overflow-y-auto rounded-t-2xl border border-stone-200 bg-[#fbfaf8] pb-[env(safe-area-inset-bottom)] shadow-2xl">
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200 bg-[#fbfaf8]/95 px-4 py-2 backdrop-blur"><span className="text-sm font-semibold text-slate-900">Security Analysis</span><button type="button" onClick={() => setShowMobileAnalysis(false)} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-stone-100" aria-label="Close security analysis"><X className="h-5 w-5" /></button></div>
-          <DebatePanel debate={debate} isVisible={showMobileAnalysis} />
+          <DebatePanel
+            isLoading={isLoading}
+            verdict={debate?.verdict?.verdict}
+            riskLevel={debate?.triage?.classification}
+            reason={debate?.verdict?.reason}
+            confidence={debate?.verdict?.confidence}
+          />
         </section>
       </div>}
     </div>

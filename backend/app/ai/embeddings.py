@@ -6,6 +6,7 @@ import httpx
 import structlog
 
 from app.config import get_settings
+from app.ai.llm_provider import record_request_usage
 
 logger = structlog.get_logger(__name__)
 settings = get_settings()
@@ -33,13 +34,19 @@ class EmbeddingService:
             # inputs per request for this model.
             for start in range(0, len(texts), 20):
                 batch = texts[start:start + 20]
-                response = await client.post(
-                    f"{self.base_url}/embeddings",
-                    headers={"Authorization": f"Bearer {self.api_key}"},
-                    json={"model": self.model, "input": batch, "dimensions": self.dim},
-                )
-                response.raise_for_status()
-                data = response.json().get("data", [])
+                try:
+                    response = await client.post(
+                        f"{self.base_url}/embeddings",
+                        headers={"Authorization": f"Bearer {self.api_key}"},
+                        json={"model": self.model, "input": batch, "dimensions": self.dim},
+                    )
+                    response.raise_for_status()
+                    payload = response.json()
+                except Exception:
+                    record_request_usage("qwen", self.model, {})
+                    raise
+                record_request_usage("qwen", self.model, payload.get("usage") or {})
+                data = payload.get("data", [])
                 data.sort(key=lambda item: item.get("index", 0))
                 batch_vectors = [item["embedding"] for item in data]
                 if len(batch_vectors) != len(batch):

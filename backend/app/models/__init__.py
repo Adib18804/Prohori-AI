@@ -18,6 +18,10 @@ from app.models.models import (
     APIUsage,
     Plan,
     Subscription,
+    GatewayTenant,
+    GatewayAPIKey,
+    GatewayUsage,
+    GatewayAttackFingerprint,
 )
 
 __all__ = [
@@ -36,4 +40,8 @@ __all__ = [
     "APIUsage",
     "Plan",
     "Subscription",
+    "GatewayTenant",
+    "GatewayAPIKey",
+    "GatewayUsage",
+    "GatewayAttackFingerprint",
 ]

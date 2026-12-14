@@ -1,102 +1,152 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Check, CreditCard, LockKeyhole, Shield, Sparkles, X } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
+import { motion, useReducedMotion } from 'framer-motion';
+import { ArrowRight, BookOpen, Bot, Code2, GraduationCap, ShieldCheck } from 'lucide-react';
+import Navbar from '@/components/landing/Navbar';
 
-type Plan = { id: string; code: string; name: string; price: number; monthly_debates: number; billing_cycle: string; category: string; is_popular: boolean; features: string[] };
-type Checkout = { session_id: string; client_secret: string; plan: { name: string; price: number; billing_cycle: string } };
-const API = 'http://localhost:8000/api/v1';
+const fxDate = '13 Dec 2026';
+const marketReferences = [
+  {
+    product: 'Amazon Bedrock Guardrails · text content filter',
+    usd: '$0.07 / 1,000 text units',
+    bdt: '≈ ৳8.73 / 1,000 text units',
+    note: 'A text unit is up to 1,000 characters. This is one filter charge, not a complete chatbot or Prohori price.',
+    href: 'https://aws.amazon.com/bedrock/pricing/',
+  },
+  {
+    product: 'Amazon Bedrock Guardrails · prompt attack filter',
+    usd: '$0.08 / 1,000 text units',
+    bdt: '≈ ৳9.98 / 1,000 text units',
+    note: 'Published InvokeGuardrailChecks price. Other enabled filters may be charged separately.',
+    href: 'https://aws.amazon.com/bedrock/pricing/',
+  },
+  {
+    product: 'Amazon Bedrock Guardrails · sensitive information filter',
+    usd: '$0.10 / 1,000 text units',
+    bdt: '≈ ৳12.48 / 1,000 text units',
+    note: 'Published filter price; regex filters have a separate pricing treatment.',
+    href: 'https://aws.amazon.com/bedrock/pricing/',
+  },
+  {
+    product: 'Intercom Fin AI Agent · chat/email outcome',
+    usd: '$0.99 / outcome',
+    bdt: '≈ ৳123.50 / outcome',
+    note: 'Intercom’s published outcome price. It measures a resolved support outcome, not a security API request.',
+    href: 'https://www.intercom.com/help/en/articles/8205718-fin-ai-agent-outcomes',
+  },
+];
 
 export default function Pricing() {
   const navigate = useNavigate();
-  const { user, token } = useAuth();
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const [checkout, setCheckout] = useState<Checkout | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const reduceMotion = useReducedMotion();
 
-  useEffect(() => {
-    fetch(`${API}/plans/public`).then((r) => r.ok ? r.json() : Promise.reject())
-      .then((data: Plan[]) => setPlans(data)).catch(() => setError('Plans could not be loaded. Please refresh to try again.'));
-  }, []);
-
-  const visible = useMemo(() => plans.filter((p) => p.billing_cycle === cycle || p.billing_cycle === 'lifetime' || p.billing_cycle === 'custom'), [plans, cycle]);
-
-  const startCheckout = async (plan: Plan) => {
-    if (!user || !token) { navigate('/login?redirect=/pricing'); return; }
-    if (plan.price <= 0) { navigate('/chat'); return; }
-    setBusy(true); setError('');
-    try {
-      const response = await fetch(`${API}/billing/create-checkout-session`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ plan_id: plan.id }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || 'Checkout could not be started.');
-      setCheckout(data);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Checkout could not be started.'); }
-    finally { setBusy(false); }
-  };
-
-  const confirmPayment = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!checkout || !token) return;
-    setBusy(true); setError('');
-    try {
-      const response = await fetch(`${API}/billing/webhook`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ event: 'payment_success', session_id: checkout.session_id, client_secret: checkout.client_secret }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || 'Payment could not be confirmed.');
-      setCheckout(null); navigate('/billing?success=true');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Payment could not be confirmed.'); }
-    finally { setBusy(false); }
-  };
-
-  return <main className="min-h-screen overflow-x-hidden bg-[#080910] text-white">
-    <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,.2),transparent_65%)]" />
-    <section className="relative mx-auto max-w-7xl px-5 pb-20 pt-20 sm:px-8">
-      <div className="mx-auto max-w-3xl text-center">
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-violet-400/20 bg-violet-400/10 px-4 py-2 text-xs font-semibold tracking-wide text-violet-200"><Shield size={15}/> SECURITY THAT SCALES WITH YOU</div>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">Confidence for every <span className="bg-gradient-to-r from-violet-300 to-fuchsia-300 bg-clip-text text-transparent">AI interaction.</span></h1>
-        <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-400">Choose a protection plan for your team. Every request gets clear, explainable security review.</p>
-        <div className="mt-8 inline-flex max-w-full rounded-xl border border-white/10 bg-white/[.04] p-1">
-          {(['monthly', 'yearly'] as const).map((item) => <button key={item} onClick={() => setCycle(item)} className={`min-h-11 rounded-lg px-4 text-sm capitalize transition sm:px-5 ${cycle === item ? 'bg-white text-slate-950 shadow' : 'text-slate-400 hover:text-white'}`}>{item}{item === 'yearly' && <span className="ml-2 text-violet-500">Save</span>}</button>)}
-        </div>
-      </div>
-      {error && <p role="alert" className="mx-auto mt-6 max-w-xl rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-200">{error}</p>}
-      <div className="mt-10 grid min-w-0 grid-cols-1 gap-5 md:mt-14 md:grid-cols-2 lg:grid-cols-3">
-        {visible.map((plan, index) => <motion.article key={plan.id} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .07 }} className={`relative rounded-3xl p-px ${plan.is_popular ? 'bg-gradient-to-br from-violet-400 via-fuchsia-400 to-cyan-300' : 'bg-white/10'}`}>
-          <div className="flex h-full flex-col rounded-[23px] bg-[#10111b] p-7 sm:p-8">
-            {plan.is_popular && <span className="absolute right-6 top-6 inline-flex items-center gap-1 rounded-full bg-violet-400/15 px-3 py-1 text-xs font-medium text-violet-200"><Sparkles size={13}/> Most popular</span>}
-            <p className="text-sm font-medium text-slate-300">{plan.name}</p>
-            <div className="mt-5 flex items-baseline gap-2"><span className="text-4xl font-semibold tracking-tight">${plan.price.toLocaleString()}</span><span className="text-sm text-slate-500">/{plan.billing_cycle === 'yearly' ? 'year' : plan.billing_cycle === 'lifetime' ? 'once' : 'month'}</span></div>
-            <p className="mt-3 text-sm text-slate-400">{plan.monthly_debates.toLocaleString()} protected requests</p>
-            <button disabled={busy} onClick={() => startCheckout(plan)} className={`mt-7 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-50 ${plan.is_popular ? 'bg-white text-slate-950 hover:bg-violet-100' : 'border border-white/15 bg-white/[.04] hover:bg-white/10'}`}>{plan.price === 0 ? 'Get started' : busy ? 'Preparing checkout…' : 'Choose plan'}</button>
-            <div className="my-7 h-px bg-white/10"/><p className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-500">Included</p>
-            <ul className="space-y-3">{(plan.features || []).map((feature) => <li key={feature} className="flex gap-3 text-sm text-slate-300"><Check size={16} className="mt-0.5 shrink-0 text-emerald-300"/>{feature}</li>)}</ul>
+  return (
+    <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
+      <Navbar />
+      <main>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,.2),transparent_65%)]" />
+      <section className="relative mx-auto max-w-7xl px-5 pb-20 pt-28 sm:px-8">
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.5 }}
+          className="mx-auto max-w-3xl text-center"
+        >
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-4 py-2 text-xs font-semibold tracking-wide text-violet-700">
+            <ShieldCheck size={15} /> MVP · PILOT STAGE
           </div>
-        </motion.article>)}
-      </div>
-      {plans.length === 0 && !error && <div className="mt-10 text-center text-sm text-slate-500">Loading plans…</div>}
-      <p className="mt-10 text-center text-xs text-slate-500"><LockKeyhole size={13} className="mr-1 inline"/> Demo checkout only. No card information is transmitted or stored.</p>
-    </section>
+          <h1 className="text-4xl font-semibold tracking-tight text-slate-900 sm:text-6xl">Pricing built on <span className="bg-gradient-to-r from-violet-600 to-blue-600 bg-clip-text text-transparent">measured usage.</span></h1>
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
+            Prohori’s own commercial rates are not validated yet. We are not presenting demo plan amounts as real market prices. Pilot quotes will account for request volume, model calls, tokens, and deployment scope.
+          </p>
+        </motion.div>
 
-    <AnimatePresence>{checkout && <motion.div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget) setCheckout(null); }}>
-      <motion.section role="dialog" aria-modal="true" aria-labelledby="checkout-title" initial={{ opacity: 0, y: 16, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10 }} className="max-h-[90dvh] w-full max-w-[90vw] overflow-y-auto rounded-3xl border border-white/10 bg-[#11121c] p-5 shadow-2xl sm:max-w-md sm:p-8">
-        <div className="flex items-start justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-violet-300">Secure checkout · Demo</p><h2 id="checkout-title" className="mt-2 text-2xl font-semibold">{checkout.plan.name}</h2><p className="mt-1 text-sm text-slate-400">${checkout.plan.price} / {checkout.plan.billing_cycle}</p></div><button onClick={() => setCheckout(null)} aria-label="Close checkout" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"><X size={18}/></button></div>
-        <form onSubmit={confirmPayment} className="mt-7 space-y-4">
-          <label className="block text-sm text-slate-300">Name on card<input required autoComplete="cc-name" placeholder="Alex Morgan" className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none focus:border-violet-400"/></label>
-          <label className="block text-sm text-slate-300">Card number<input required inputMode="numeric" autoComplete="cc-number" minLength={12} maxLength={23} placeholder="4242 4242 4242 4242" className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none focus:border-violet-400"/></label>
-          <div className="grid grid-cols-2 gap-3"><label className="text-sm text-slate-300">Expiry<input required autoComplete="cc-exp" placeholder="MM / YY" className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none focus:border-violet-400"/></label><label className="text-sm text-slate-300">CVC<input required inputMode="numeric" autoComplete="cc-csc" maxLength={4} placeholder="123" className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none focus:border-violet-400"/></label></div>
-          {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-          <p className="text-xs leading-5 text-slate-500">This demo confirms a simulated payment. Do not enter real payment details; the form data is discarded.</p>
-          <button disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-4 py-3 font-semibold disabled:opacity-50"><CreditCard size={17}/>{busy ? 'Confirming…' : `Confirm $${checkout.plan.price}`}</button>
-        </form>
-      </motion.section>
-    </motion.div>}</AnimatePresence>
-  </main>;
+        <div className="mt-10 grid gap-5 lg:grid-cols-2">
+          <motion.article initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduceMotion ? 0 : 0.08 }} className="rounded-3xl border border-violet-200 bg-white p-6 shadow-sm sm:p-8">
+            <Code2 className="h-6 w-6 text-violet-600" />
+            <p className="mt-5 text-xs font-semibold uppercase tracking-widest text-violet-700">For teams with an AI app</p>
+            <h2 className="mt-2 text-2xl font-semibold text-slate-900">Security Check API</h2>
+            <p className="mt-3 text-sm leading-6 text-slate-600">Pilot quote based on agreed request limits and observed provider usage. Your app calls its own answer model only after an ALLOW verdict.</p>
+            <p className="mt-5 rounded-xl border border-stone-200 bg-[#f3f4fb] p-4 text-sm font-medium text-slate-800">Pilot pricing: custom quote · USD quote with indicative BDT conversion</p>
+            <button onClick={() => navigate('/developers')} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-violet-100">Read API quickstart <ArrowRight size={16} /></button>
+          </motion.article>
+
+          <motion.article initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduceMotion ? 0 : 0.16 }} className="rounded-3xl border border-cyan-200 bg-white p-6 shadow-sm sm:p-8">
+            <Bot className="h-6 w-6 text-cyan-700" />
+            <p className="mt-5 text-xs font-semibold uppercase tracking-widest text-cyan-800">For teams without a chatbot</p>
+            <h2 className="mt-2 text-2xl font-semibold text-slate-900">Managed chatbot pilot</h2>
+            <p className="mt-3 text-sm leading-6 text-slate-600">A future design-partner offer for one agreed business use case. Price depends on knowledge setup, traffic, model usage, and support needs. It is not currently a production-ready banking chatbot.</p>
+            <p className="mt-5 rounded-xl border border-stone-200 bg-[#f3f4fb] p-4 text-sm font-medium text-slate-800">Pilot status: design-partner scope required · no public fixed rate</p>
+            <button onClick={() => navigate('/chat')} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">Explore chat demo <ArrowRight size={16} /></button>
+          </motion.article>
+        </div>
+
+        <motion.section initial={reduceMotion ? false : { opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.1 }} transition={{ duration: reduceMotion ? 0 : 0.4 }} className="mt-12 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-violet-700">Published market references</p>
+              <h2 className="mt-2 text-2xl font-semibold text-slate-900">Comparable prices—not Prohori charges</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">These official prices show different billing units: text filters versus completed support outcomes. They are useful reference points, not like-for-like comparisons.</p>
+            </div>
+            <p className="shrink-0 rounded-lg border border-stone-200 px-3 py-2 text-xs text-slate-600">Conversion: $1 ≈ ৳124.75 · <a className="underline underline-offset-2 hover:text-slate-900" href="https://www.bb.org.bd/en/index.php/econdata/exchangerate" target="_blank" rel="noreferrer">Bangladesh Bank, {fxDate}</a></p>
+          </div>
+
+          <div className="mt-6 grid gap-3 md:grid-cols-2">
+            {marketReferences.map((item, index) => (
+              <motion.a
+                key={item.product}
+                href={item.href}
+                target="_blank"
+                rel="noreferrer"
+                initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: reduceMotion ? 0 : index * 0.05 }}
+                className="rounded-2xl border border-indigo-100 bg-[#f8f8ff] p-4 transition hover:border-violet-300 hover:bg-white"
+              >
+                <h3 className="text-sm font-semibold text-slate-900">{item.product}</h3>
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                  <span className="font-semibold text-violet-700">{item.usd}</span>
+                  <span className="font-semibold text-cyan-800">{item.bdt}</span>
+                </div>
+                <p className="mt-2 text-xs leading-5 text-slate-600">{item.note}</p>
+                <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-slate-700">Open published source <ArrowRight size={13} /></span>
+              </motion.a>
+            ))}
+          </div>
+
+          <p className="mt-5 text-xs leading-5 text-slate-500">
+            BDT figures are indicative conversions using Bangladesh Bank’s published USD/BDT rate for 13 Dec 2026. Banks, cards, and payment providers may use a different rate or add fees. AWS text units are based on character count, so they are not the same as Prohori requests or LLM tokens.
+          </p>
+        </motion.section>
+
+        <motion.section initial={reduceMotion ? false : { opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: reduceMotion ? 0 : 0.35 }} className="mt-6 rounded-3xl border border-amber-300/20 bg-amber-300/[.06] p-5 sm:p-7">
+            <div className="flex items-start gap-3">
+            <GraduationCap className="mt-0.5 h-6 w-6 shrink-0 text-amber-700" />
+            <div>
+              <h2 className="text-lg font-semibold text-amber-950">Student discount: a standing 25% off eligible paid plans</h2>
+              <p className="mt-2 text-sm leading-6 text-amber-900/80">The planned student program offers a 25% discount after student status is verified. It will apply when paid Prohori plans launch; the current checkout is simulated and cannot redeem it.</p>
+            </div>
+          </div>
+        </motion.section>
+
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <button onClick={() => navigate('/developers')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-5 py-3 text-sm font-semibold text-white">Explore API quickstart <ArrowRight size={16} /></button>
+          <button onClick={() => navigate('/login')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"><BookOpen size={16} /> Create a demo account</button>
+        </div>
+
+        <p className="mt-8 text-center text-xs text-slate-500">No real payment is currently processed by Prohori. Pilot prices, discounts, and product availability must be confirmed before purchase.</p>
+      </section>
+      </main>
+      <footer className="border-t border-indigo-100 bg-white/80">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-6 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <span className="font-bold text-slate-900">Prohori AI</span>
+          <nav aria-label="Product and policy pages" className="flex flex-wrap gap-x-5 gap-y-2 font-medium">
+            <button onClick={() => navigate('/developers')} className="hover:text-indigo-700">Developers</button>
+            <button onClick={() => navigate('/privacy')} className="hover:text-indigo-700">Privacy</button>
+            <button onClick={() => navigate('/terms')} className="hover:text-indigo-700">Terms</button>
+            <button onClick={() => navigate('/security')} className="hover:text-indigo-700">Security</button>
+          </nav>
+        </div>
+      </footer>
+    </div>
+  );
 }

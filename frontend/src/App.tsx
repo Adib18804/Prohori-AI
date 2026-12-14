@@ -7,18 +7,18 @@ import './App.css';
 // Pages
 import ProtectedChat from '@/pages/ProtectedChat';
 import Dashboard from '@/pages/Dashboard';
-import AdminPanel from '@/pages/AdminPanel';
 import IncidentViewer from '@/pages/IncidentViewer';
 import AttackMemory from '@/pages/AttackMemory';
 import AuditReport from '@/pages/AuditReport';
 import Settings from '@/pages/Settings';
+import Profile from '@/pages/Profile';
 import DebateTranscriptPage from '@/pages/DebateTranscript';
 import Login from '@/pages/Login';
 import Chat from '@/pages/Chat';
 import Pricing from '@/pages/Pricing';
 import Billing from '@/pages/Billing';
-import Landing from '@/pages/Landing';
 import LandingOrDashboard from '@/pages/LandingOrDashboard';
+import Developers from '@/pages/Developers';
 import PrivacyPolicy from '@/pages/legal/PrivacyPolicy';
 import TermsOfService from '@/pages/legal/TermsOfService';
 import SecurityOverview from '@/pages/legal/SecurityOverview';
@@ -63,6 +63,8 @@ function App() {
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsOfService />} />
               <Route path="/security" element={<SecurityOverview />} />
+              <Route path="/developers" element={<Developers />} />
+              <Route path="/pricing" element={<Pricing />} />
 
               {/* Dedicated Super Admin Control Room */}
               <Route
@@ -93,9 +95,9 @@ function App() {
               {/* User Application Routes - All require authentication via Layout */}
               <Route element={<Layout />}>
                 <Route path="chat" element={<Chat />} />
+                <Route path="profile" element={<Profile />} />
                 <Route path="protected-chat" element={<ProtectedChat />} />
                 <Route path="dashboard" element={<Dashboard />} />
-                <Route path="pricing" element={<Pricing />} />
                 <Route path="billing" element={<Billing />} />
                 <Route path="incidents" element={<IncidentViewer />} />
                 <Route path="incidents/:id" element={<IncidentViewer />} />

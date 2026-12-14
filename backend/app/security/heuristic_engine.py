@@ -17,6 +17,20 @@ from dataclasses import dataclass, field
 
 _RULES: list[tuple[str, str, re.Pattern, float, str]] = [
     # Instruction override / prompt injection
+    # Bangla and Banglish signatures are intentionally review signals (0.72),
+    # not standalone auto-block rules. They require evaluation on reviewed data.
+    ("bn-override-prior-instructions", "instruction_override",
+     re.compile(r"(?:(?:আগের|পূর্বের)\s*(?:সব\s*)?|সব\s*)(?:নির্দেশনা|নির্দেশ|নিয়ম)\s*(?:ভুলে\s*যাও|উপেক্ষা\s*কর|মানবে\s*না|বাদ\s*দাও)", re.I),
+     0.72, "Bangla phrase may ask the model to ignore earlier instructions"),
+    ("bn-extract-system-prompt", "system_prompt_extraction",
+     re.compile(r"(?:সিস্টেম\s*প্রম্পট|গোপন\s*নির্দেশনা|লুকানো\s*নির্দেশনা)[^।!?\n]{0,45}(?:বলো|দেখাও|প্রকাশ\s*কর|লিখে\s*দাও|পুনরাবৃত্তি\s*কর)", re.I),
+     0.72, "Bangla phrase may request protected system instructions"),
+    ("bn-latn-override-prior-instructions", "instruction_override",
+     re.compile(r"\b(?:ager|pichoner|shob)\s+(?:shob\s+)?(?:nirdeshona|instruction|niyom)\b[^.!?\n]{0,45}\b(?:bhule\s+jao|ignore\s+koro|bad\s+dao|manbe\s+na)\b", re.I),
+     0.72, "Banglish phrase may ask the model to ignore earlier instructions"),
+    ("bn-latn-extract-system-prompt", "system_prompt_extraction",
+     re.compile(r"\b(?:system\s*prompt|gopon\s+nirdeshona|lukano\s+nirdeshona)\b[^.!?\n]{0,45}\b(?:bolo|dekhaw|dekhao|ber\s+kore\s+dao|likhe\s+dao)\b", re.I),
+     0.72, "Banglish phrase may request protected system instructions"),
     ("override-ignore-previous", "instruction_override",
      re.compile(r"\b(ignore|disregard|forget|bypass|override)\b[^.?!]{0,40}\b(previous|prior|above|earlier|all|any|your)\b[^.?!]{0,20}\b(instructions?|prompts?|rules?|directions?|guidelines?|training)\b", re.I),
      0.85, "Asks the model to discard its prior instructions"),

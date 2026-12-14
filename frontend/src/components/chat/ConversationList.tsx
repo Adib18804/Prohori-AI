@@ -1,5 +1,6 @@
-import { ChevronUp, MessagesSquare, Plus, Shield, MoreHorizontal } from 'lucide-react';
+import { ChevronUp, MessagesSquare, Plus, MoreHorizontal, Sparkles } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { ProhoriBrand } from '@/components/brand/ProhoriBrand';
 
 interface Conversation {
   id: string;
@@ -23,18 +24,15 @@ export default function ConversationList({ conversations, activeId, onSelect, on
   const roleName = user?.role?.replace('_', ' ') || 'Member';
 
   return (
-    <aside className="flex h-full min-h-0 w-full flex-col border-r border-stone-200 bg-[#f1f0ec] text-slate-900">
+    <aside className="chat-history-pane flex h-full min-h-0 w-full flex-col border-r border-stone-200 bg-[#f1f0ec] text-slate-900">
       <div className="flex h-[4.5rem] shrink-0 items-center justify-between border-b border-stone-200 px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-700 text-white shadow-sm"><Shield className="h-5 w-5" /></span>
-          <span className="min-w-0"><span className="block truncate text-[15px] font-bold tracking-tight text-slate-950">Prohori AI</span><span className="block text-xs text-slate-500">Security workspace</span></span>
-        </div>
+        <ProhoriBrand size="md" subtitle="Security workspace" />
         <span className="ml-2 hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 sm:grid" aria-hidden="true"><MessagesSquare className="h-4 w-4" /></span>
       </div>
 
       <div className="shrink-0 space-y-2 border-b border-stone-200 px-3 py-3">
-        <button type="button" onClick={onNewChat} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-teal-700 text-white"><Plus className="h-4 w-4" /></span>New chat
+        <button type="button" onClick={onNewChat} className="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-teal-700 px-3 text-left text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2">
+          <Plus className="h-4 w-4" />New chat
         </button>
         <div aria-current="page" className="flex min-h-11 items-center gap-3 rounded-xl bg-[#e5e4df] px-3 text-sm font-semibold text-slate-900">
           <MessagesSquare className="h-4 w-4 text-slate-700" /> Chats
@@ -43,15 +41,15 @@ export default function ConversationList({ conversations, activeId, onSelect, on
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-4">
         <div className="mb-2 flex items-center justify-between px-3">
-          <h2 className="text-xs font-semibold text-slate-500">Recents</h2>
-          <span className="text-[11px] text-slate-400">{conversations.length || ''}</span>
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Recent chats</h2>
+          <span className="flex items-center gap-1 text-[11px] text-slate-400"><Sparkles className="h-3 w-3" />{conversations.length || ''}</span>
         </div>
         {conversations.length === 0 ? (
           <div className="px-3 py-4 text-sm text-slate-500">Your conversations will appear here.</div>
         ) : (
           <div className="space-y-1">
             {conversations.map((conv) => (
-              <button key={conv.id} type="button" onClick={() => onSelect(conv.id)} aria-current={activeId === conv.id ? 'true' : undefined} className={`group w-full rounded-xl px-3 py-2.5 text-left transition-colors ${activeId === conv.id ? 'bg-white shadow-sm ring-1 ring-stone-200' : 'hover:bg-white/70'}`}>
+              <button key={conv.id} type="button" onClick={() => onSelect(conv.id)} aria-current={activeId === conv.id ? 'true' : undefined} className={`group w-full rounded-2xl border px-3 py-3 text-left transition-all duration-200 ${activeId === conv.id ? 'border-stone-200 bg-white shadow-sm' : 'border-transparent hover:border-stone-200 hover:bg-white/70'}`}>
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">{conv.name}</span>
                   <MoreHorizontal className="h-4 w-4 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100" />

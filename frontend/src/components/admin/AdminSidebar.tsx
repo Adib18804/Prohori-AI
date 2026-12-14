@@ -11,6 +11,7 @@ import {
   LogOut,
   X,
 } from 'lucide-react';
+import { ProhoriBrand, ProhoriMark } from '@/components/brand/ProhoriBrand';
 
 interface AdminSidebarProps {
   isOpen: boolean;
@@ -53,13 +54,7 @@ export default function AdminSidebar({ isOpen, onClose, onOpen }: AdminSidebarPr
         {/* Header */}
         <div className="flex h-20 items-center justify-between border-b border-stone-200 px-5">
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-700">
-              <Shield className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <div className="text-sm font-semibold text-slate-900">Prohori AI</div>
-              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-teal-700">Admin console</div>
-            </div>
+            <ProhoriBrand size="sm" subtitle="Admin console" />
           </div>
           <button
             onClick={onClose}
@@ -125,5 +120,5 @@ export default function AdminSidebar({ isOpen, onClose, onOpen }: AdminSidebarPr
 }
 
 function LinkToChatIcon() {
-  return <Link to="/chat" aria-label="Open Prohori AI chat" className="grid h-11 w-11 place-items-center rounded-xl bg-teal-700 text-white"><Shield className="h-5 w-5" /></Link>;
+  return <Link to="/chat" aria-label="Open Prohori AI chat" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriMark size="md" /></Link>;
 }

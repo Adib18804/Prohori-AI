@@ -77,6 +77,11 @@ class Settings(BaseSettings):
     # Rate Limiting
     requests_per_minute: int = 60
     debates_per_hour: int = 100
+    # Gateway defaults. Price rates are USD per 1M tokens and must be supplied
+    # from the actual provider contract; zero/empty means cost is unknown.
+    gateway_monthly_request_limit: int = 1000
+    gateway_provider_pricing_json: str = "{}"
+    gateway_fingerprint_secret: Optional[str] = None
     
     # Features
     enable_ml_classifier: bool = False

@@ -469,6 +469,19 @@
   background-color: #f3f4fb !important;
 }
 
+/* Keep API examples legible on their intentionally dark code surfaces. */
+#root pre.developers-code,
+#root pre.developers-code code {
+  color: #dbeafe !important;
+  opacity: 1 !important;
+  text-shadow: none;
+}
+
+#root pre.developers-code--curl,
+#root pre.developers-code--curl code {
+  color: #a7f3d0 !important;
+}
+
 #root input[class~="text-white"],
 #root textarea[class~="text-white"] {
   color: #0f172a !important;
@@ -544,4 +557,71 @@
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+}
+
+/* Shared finishing details: retain the existing indigo/cyan and teal palettes. */
+.chat-history-pane {
+  box-shadow: 1px 0 0 rgba(15, 23, 42, 0.015);
+}
+
+.chat-workspace-header {
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.015);
+}
+
+.chat-workspace-header h1 {
+  color: #0f172a !important;
+}
+
+.workspace-chat-stream .text-slate-600,
+.security-analysis-panel .text-slate-600 {
+  color: #475569 !important;
+}
+
+.workspace-chat-stream {
+  scrollbar-gutter: stable;
+}
+
+.chat-composer {
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.025);
+}
+
+.security-analysis-panel {
+  scrollbar-gutter: stable;
+}
+
+.admin-shell main > div {
+  animation: workspace-enter 220ms ease-out both;
+}
+
+.landing-shell section[id] {
+  scroll-margin-top: 6rem;
+}
+
+.landing-shell details > summary {
+  transition: color 160ms ease;
+}
+
+.landing-shell details[open] > summary {
+  color: hsl(var(--primary));
+}
+
+#root button:disabled {
+  cursor: not-allowed;
+}
+
+@keyframes workspace-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 639px) {
+  .chat-composer textarea {
+    border-radius: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell main > div {
+    animation: none;
+  }
 }

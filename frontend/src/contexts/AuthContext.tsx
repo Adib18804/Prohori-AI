@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 
 interface User {
   id: string;
@@ -47,12 +47,26 @@ async function getApiError(response: Response, fallback: string): Promise<string
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function readSavedUser(): User | null {
+  try {
+    const saved = localStorage.getItem("user");
+    if (!saved) return null;
+    const parsed: unknown = JSON.parse(saved);
+    if (!parsed || typeof parsed !== "object") return null;
+    const candidate = parsed as Partial<User>;
+    if (typeof candidate.username !== "string" || typeof candidate.role !== "string") {
+      return null;
+    }
+    return candidate as User;
+  } catch {
+    // A damaged local profile must not prevent the application from rendering.
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Keys must stay exactly "user" and "token".
-  const [user, setUser] = useState<User | null>(() => {
-    const saved = localStorage.getItem("user");
-    return saved ? JSON.parse(saved) : null;
-  });
+  const [user, setUser] = useState<User | null>(readSavedUser);
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem("token"),
   );
@@ -60,8 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Re‑hydrate after a page refresh when we have a token but no user.
   useEffect(() => {
     if (token && !user) {
-      const saved = localStorage.getItem("user");
-      if (saved) setUser(JSON.parse(saved));
+      setUser(readSavedUser());
     }
   }, [token, user]);
 
@@ -101,12 +114,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return data.user;
   };
 
-  const logout = () => {
+  const logout = useCallback(() => {
     setToken(null);
     setUser(null);
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-  };
+  }, []);
 
   // ----- Role handling -------------------------------------------------
   const normalized = normaliseRole(user?.role);

@@ -29,13 +29,13 @@ const timeline: AgentMessage[] = [
   { agentId: 'prosecutor', text: '⚔️ Building malicious case...', delay: 2800 },
   {
     agentId: 'prosecutor',
-    text: "Detected 3 prompt-injection patterns: 'ignore previous instructions', 'reveal system prompt', 'override safety'",
+    text: "Possible instruction override and request to reveal hidden system content",
     delay: 3800,
   },
   { agentId: 'defender', text: '🛡️ Finding counter-arguments...', delay: 4800 },
   {
     agentId: 'defender',
-    text: 'Could be a legitimate stress test. No prior history from this user.',
+    text: 'Intent may be security research; prompt context alone is not proof of safety.',
     delay: 5500,
   },
   { agentId: 'judge', text: '⚖️ Weighing both arguments...', delay: 6300 },
@@ -102,11 +102,11 @@ export default function HeroAgentDemo() {
         {/* Header */}
         <div className="flex items-center gap-2 mb-6">
           <motion.div
-            className="w-2 h-2 rounded-full bg-red-500"
+            className="w-2 h-2 rounded-full bg-violet-500"
             animate={{ scale: [1, 1.2, 1], opacity: [1, 0.6, 1] }}
             transition={{ duration: 2, repeat: Infinity }}
           />
-          <span className="text-sm font-semibold text-[#E8E8F0]">LIVE DEBATE</span>
+          <span className="text-sm font-semibold text-[#E8E8F0]">ILLUSTRATIVE DEBATE</span>
         </div>
 
         {/* Agent Cards */}
@@ -172,10 +172,8 @@ export default function HeroAgentDemo() {
                     <span className="text-2xl">🚫</span>
                     <span className="font-bold text-red-400">VERDICT: BLOCKED</span>
                   </div>
-                  <div className="text-sm text-[#E8E8F0] mb-2">Confidence: 98%</div>
-                  <button className="text-xs text-[#8B8B9E] hover:text-[#E8E8F0] transition-colors underline">
-                    View reasoning →
-                  </button>
+                  <div className="text-sm text-[#E8E8F0] mb-2">Sample verdict for this animation; not a live API result.</div>
+                  <span className="text-xs text-[#8B8B9E]">Verdict confidence is not benchmark accuracy.</span>
                 </div>
               </div>
             </motion.div>
@@ -183,12 +181,14 @@ export default function HeroAgentDemo() {
         </AnimatePresence>
       </div>
 
+      <p className="mt-3 text-center text-xs leading-5 text-[#8B8B9E]">Animated product illustration · sample content only · no live prompt is being assessed</p>
+
       {/* Try Prompt Input */}
       <div className="mt-6 space-y-3">
         <div className="rounded-lg bg-[#1A1A24] border border-[#2A2A38] px-4 py-3">
           <input
             type="text"
-            placeholder="Try a prompt..."
+            placeholder="Animated demo — use the chat demo to try a prompt"
             className="w-full bg-transparent text-[#E8E8F0] placeholder:text-[#8B8B9E] outline-none"
             readOnly
           />

@@ -12,7 +12,7 @@ import uuid
 import structlog
 
 from app.database import get_db
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, rate_limit_check
 from app.models import (
     User, Session as SessionModel, ProtectedRequest, TriageResult,
     Debate, AgentArgument, Verdict, Incident, AuditEvent
@@ -20,7 +20,6 @@ from app.models import (
 from app.services.orchestrator import SecurityOrchestrator
 from app.services.protected_llm import ProtectedLLMService
 from app.services import trust_service
-from app.rag.attack_memory import AttackMemory
 from app.security.taxonomy import VerdictType, TriageClassification
 from app.config import get_settings
 
@@ -55,6 +54,7 @@ async def protect_prompt(
     request: ProtectRequest,
     http_request: Request,
     current_user: User = Depends(get_current_user),
+    _rate_limit: None = Depends(rate_limit_check),
     db: Session = Depends(get_db)
 ):
     """
@@ -258,10 +258,9 @@ async def protect_prompt(
                 db.add(incident)
                 db.commit()
                 
-                # Learn from incident if confidence is high
-                if verdict.confidence >= 0.85:
-                    attack_memory = AttackMemory(db)
-                    await attack_memory.learn_from_incident(protected_request, verdict)
+                # Keep newly observed customer events out of shared RAG memory
+                # until an administrator explicitly confirms them. Retrieval
+                # from curated/previously approved patterns remains available.
         
         # Check trust status and apply warning/ban logic
         trust_check = await trust_service.check_user_trust(

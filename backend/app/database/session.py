@@ -2,7 +2,7 @@
 Database session management
 """
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 from typing import Generator
@@ -54,6 +54,15 @@ def init_db():
         
         # Create all tables
         Base.metadata.create_all(bind=engine)
+
+        # ``create_all`` creates missing tables but does not add columns to
+        # existing ones. Keep this additive upgrade idempotent so databases
+        # created before gateway cost metering can start safely.
+        with engine.begin() as connection:
+            connection.execute(text(
+                "ALTER TABLE gateway_usage "
+                "ADD COLUMN IF NOT EXISTS estimated_cost_usd NUMERIC(14, 8)"
+            ))
         logger.info("Database initialized successfully")
     except Exception as e:
         logger.error("Failed to initialize database", exc_info=e)

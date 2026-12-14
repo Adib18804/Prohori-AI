@@ -1,28 +1,29 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Shield, Eye, Gavel, Zap, Lock, KeyRound } from "lucide-react";
-import { motion } from "framer-motion";
+import { Eye, Code2, Zap, Lock, KeyRound } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { Input, Label } from "@/components/ui/Input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
+import { ProhoriBrand } from "@/components/brand/ProhoriBrand";
 
 const highlights = [
   {
     icon: Zap,
-    title: "Fast Triage",
-    desc: "Benign requests pass in milliseconds",
+    title: "Check before your model",
+    desc: "Receive a security verdict before your app calls its LLM",
   },
   {
-    icon: Gavel,
-    title: "Adversarial Debate",
-    desc: "Prosecutor vs. Defender agents argue every risky prompt",
+    icon: Code2,
+    title: "Built for integration",
+    desc: "Call the Security Check API from your server",
   },
   {
     icon: Eye,
-    title: "Explainable Verdicts",
-    desc: "Every block comes with plain‑English reasoning",
+    title: "Understand the verdict",
+    desc: "See a reason and risk details with each completed check",
   },
 ];
 
@@ -39,6 +40,7 @@ export default function Login() {
   const notice = (location.state as { notice?: string } | null)?.notice;
   const [loading, setLoading] = useState(false);
   const [showPasswordHelp, setShowPasswordHelp] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,32 +78,21 @@ export default function Login() {
         <div className="ambient-orb w-80 h-80 bg-accent bottom-10 -right-16" />
 
         <div className="relative p-10">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl accent-gradient shadow-glow">
-              <Shield className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight">
-                Prohori AI
-              </span>
-              <p className="text-xs text-muted-foreground">Security Gateway</p>
-            </div>
-          </div>
+          <ProhoriBrand size="lg" subtitle="AI security gateway" />
 
           <div className="relative px-10 pb-6">
             <motion.h2
-              initial={{ opacity: 0, y: 16 }}
+              initial={reduceMotion ? false : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              className="text-4xl font-bold tracking-tight leading-tight"
+              transition={{ duration: reduceMotion ? 0 : 0.5, ease: [0.16, 1, 0.3, 1] }}
+              className="text-4xl font-bold tracking-tight leading-tight xl:text-5xl"
             >
-              Every prompt defended.
+              A security check
               <br />
-              <span className="gradient-text">Every verdict explained.</span>
+              <span className="gradient-text">before your AI.</span>
             </motion.h2>
-            <p className="mt-4 text-muted-foreground max-w-md">
-              A multi‑agent adversarial security layer that triages, debates,
-              and explains every request before it reaches your LLM.
+            <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
+              Prohori screens a prompt and returns a verdict for your app to act on. If allowed, your app calls its own language model. The protected chat is a product demo.
             </p>
           </div>
 
@@ -109,11 +100,11 @@ export default function Login() {
             {highlights.map((h, i) => (
               <motion.div
                 key={h.title}
-                initial={{ opacity: 0, x: -16 }}
+                initial={reduceMotion ? false : { opacity: 0, x: -16 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{
-                  duration: 0.45,
-                  delay: 0.15 + i * 0.1,
+                  duration: reduceMotion ? 0 : 0.45,
+                  delay: reduceMotion ? 0 : 0.15 + i * 0.1,
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 className="flex items-start gap-3"
@@ -134,25 +125,20 @@ export default function Login() {
       {/* Right – auth form */}
       <div className="flex min-w-0 flex-1 items-center justify-center px-4 py-8 sm:p-6">
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-sm"
+          transition={{ duration: reduceMotion ? 0 : 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="w-full max-w-md rounded-3xl border border-indigo-100 bg-white/90 p-5 shadow-xl shadow-indigo-950/[0.06] backdrop-blur sm:p-8"
         >
-          <div className="lg:hidden flex items-center gap-2.5 mb-8">
-            <div className="p-2 rounded-lg accent-gradient shadow-glow-sm">
-              <Shield className="w-5 h-5 text-white" />
-            </div>
-            <span className="font-bold text-lg tracking-tight">Prohori AI</span>
-          </div>
+          <div className="mb-8 lg:hidden"><ProhoriBrand size="md" subtitle="AI security gateway" /></div>
 
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="text-3xl font-bold tracking-tight">
             {isLogin ? "Welcome back" : "Create your account"}
           </h1>
-          <p className="text-sm text-muted-foreground mt-1.5 mb-6">
+          <p className="mt-1.5 mb-6 text-sm leading-6 text-muted-foreground">
             {isLogin
-              ? "Sign in to your security console"
-              : "Register to start protecting your prompts"}
+              ? "Sign in to your Prohori workspace and API tools."
+              : "Create an account to explore the Security Check API and protected chat demo."}
           </p>
 
           {notice && (
@@ -164,10 +150,11 @@ export default function Login() {
           {/* Tabs */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-surface border border-border mb-6">
             {(["login", "register"] as const).map((tab) => (
-              <button
+              <motion.button
                 key={tab}
                 type="button"
                 onClick={() => setIsLogin(tab === "login")}
+                whileTap={reduceMotion ? undefined : { scale: 0.98 }}
                 className={cn(
                   "min-h-11 py-2 text-sm font-medium rounded-md transition-all duration-200",
                   isLogin === (tab === "login")
@@ -176,11 +163,11 @@ export default function Login() {
                 )}
               >
                 {tab === "login" ? "Login" : "Register"}
-              </button>
+              </motion.button>
             ))}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <motion.form layout onSubmit={handleSubmit} className="space-y-4">
             <div>
               <Label htmlFor="email">Email</Label>
               <Input
@@ -248,11 +235,21 @@ export default function Login() {
             >
               {loading ? "Processing…" : isLogin ? "Sign in" : "Create account"}
             </Button>
-          </form>
+          </motion.form>
 
           <p className="text-center text-xs text-muted-foreground mt-8">
-            Multi‑agent explainable AI security gateway
+            {isLogin
+              ? "Your API key is managed separately in your workspace."
+              : "Registration creates an account; it does not create a gateway API key."}
           </p>
+          <button type="button" onClick={() => navigate('/developers')} className="mt-3 w-full text-center text-sm font-semibold text-primary transition hover:underline">
+            Read the API quickstart
+          </button>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-slate-100 pt-4 text-xs font-medium text-slate-500">
+            <Link to="/privacy" className="transition hover:text-indigo-700">Privacy</Link>
+            <Link to="/terms" className="transition hover:text-indigo-700">Terms</Link>
+            <Link to="/security" className="transition hover:text-indigo-700">Security</Link>
+          </div>
         </motion.div>
       </div>
 

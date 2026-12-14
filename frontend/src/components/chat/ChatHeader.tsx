@@ -16,7 +16,7 @@ export default function ChatHeader({
   showDebatePanel = false,
 }: ChatHeaderProps) {
   return (
-    <header className="flex h-[4.5rem] items-center justify-between border-b border-stone-200 bg-[#fbfaf8] px-3 sm:px-6">
+    <header className="chat-workspace-header sticky top-0 z-20 flex h-[4.5rem] shrink-0 items-center justify-between border-b border-stone-200 bg-[#fbfaf8]/95 px-3 backdrop-blur sm:px-6">
       {/* Left */}
       <div className="flex items-center gap-3">
         <button
@@ -39,7 +39,7 @@ export default function ChatHeader({
         {onToggleDebate && (
           <button
             onClick={onToggleDebate}
-            className={`hidden min-h-11 xl:flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+            className={`hidden min-h-11 xl:flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all ${
               showDebatePanel
                 ? 'border border-teal-200 bg-teal-50 text-teal-800'
                 : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'

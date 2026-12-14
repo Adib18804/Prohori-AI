@@ -11,6 +11,7 @@ import structlog
 from app.config import get_settings
 from app.database import get_db
 from app.models import User
+from app.security.rate_limit import get_limiter
 
 logger = structlog.get_logger(__name__)
 settings = get_settings()
@@ -69,10 +70,18 @@ def get_current_admin(
 
 async def rate_limit_check(
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
 ):
     """
-    Check rate limits for user
-    TODO: Implement actual rate limiting logic
+    Enforce a per-user request limit for the current backend process.
+
+    This is a useful single-instance MVP control, not a distributed limiter:
+    counters reset on process restart and are not shared across replicas.
     """
-    pass  # Placeholder for rate limiting
+    limiter = get_limiter(settings.requests_per_minute)
+    allowed, retry_after = limiter.check(str(current_user.id))
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Request limit reached. Please wait before sending another prompt.",
+            headers={"Retry-After": str(retry_after)},
+        )

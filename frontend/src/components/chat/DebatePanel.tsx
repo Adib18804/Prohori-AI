@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Shield, CheckCircle, XCircle, Scale, Loader2 } from 'lucide-react';
+import { Shield, CheckCircle, XCircle, Scale, Loader2, CircleDot, Fingerprint, FileSearch, Activity } from 'lucide-react';
 
 interface DebatePanelProps {
   /**
@@ -76,7 +76,7 @@ export default function DebatePanel({
   );
 
   return (
-    <div className="flex w-full flex-col overflow-y-auto border-l border-stone-200 bg-[#f3f2ee] p-4 xl:w-80 2xl:w-96 xl:p-5">
+    <aside className="security-analysis-panel flex w-full flex-col overflow-y-auto border-l border-stone-200 bg-[#f3f2ee] p-4 xl:w-80 2xl:w-96 xl:p-5">
       {/* Header */}
       <div className="flex items-center gap-3 mb-4">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-teal-200 bg-teal-50">
@@ -131,18 +131,29 @@ export default function DebatePanel({
           )}
 
           {!verdict && !riskLevel && (
-            <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-6 py-10 text-center">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-100 to-cyan-100 text-indigo-700">
-                <Shield className="h-6 w-6" />
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+                <div className="mb-4 flex items-center gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-teal-50 text-teal-700"><Shield className="h-5 w-5" /></div>
+                  <div><h4 className="text-sm font-semibold text-slate-900">Protection is ready</h4><p className="mt-0.5 text-xs text-slate-500">Waiting for your first prompt</p></div>
+                </div>
+                <p className="text-xs leading-5 text-slate-600">Risk signals and the decision explanation appear here after a message is checked.</p>
               </div>
-              <h4 className="text-sm font-semibold text-slate-900">Ready to protect your prompt</h4>
-              <p className="mt-2 max-w-xs text-xs leading-5 text-slate-600">
-                Send a message to see its risk assessment and security verdict here.
-              </p>
+              <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+                <div className="mb-3 flex items-center justify-between"><h4 className="text-xs font-semibold text-slate-800">Checks in this workspace</h4><span className="rounded-full bg-[#f3f2ee] px-2 py-1 text-[10px] font-medium text-slate-500">On</span></div>
+                <ul className="space-y-1.5">
+                  {[
+                    { icon: Fingerprint, label: 'Instruction override' },
+                    { icon: FileSearch, label: 'Sensitive data' },
+                    { icon: Activity, label: 'Risk decision' },
+                  ].map(({ icon: Icon, label }) => <li key={label} className="flex min-h-9 items-center gap-2.5 rounded-lg px-2 text-xs text-slate-700"><Icon className="h-3.5 w-3.5 text-teal-700" />{label}<CircleDot className="ml-auto h-3 w-3 text-slate-300" /></li>)}
+                </ul>
+              </div>
+              <p className="px-1 text-[11px] leading-5 text-slate-500">A security verdict is guidance for your workflow; review the reason before acting on sensitive requests.</p>
             </div>
           )}
         </div>
       )}
-    </div>
+    </aside>
   );
 }

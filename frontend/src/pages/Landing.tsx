@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { motion, useInView } from 'framer-motion';
-import { useRef, useState } from 'react';
+import { motion, useInView, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
 import {
   Shield,
   Zap,
@@ -10,18 +10,33 @@ import {
   Clock,
   ArrowRight,
   ShieldCheck,
+  Bot,
 } from 'lucide-react';
 import HeroAgentDemo from '@/components/landing/HeroAgentDemo';
 import Navbar from '@/components/landing/Navbar';
+import { ProhoriBrand } from '@/components/brand/ProhoriBrand';
 
 export default function Landing() {
   const navigate = useNavigate();
+  const reduceMotion = useReducedMotion();
   const [expandedAgent, setExpandedAgent] = useState<string | null>(null);
 
+  useEffect(() => {
+    const sectionId = window.location.hash.slice(1);
+    if (!sectionId) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(sectionId)?.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [reduceMotion]);
+
   const fadeInUp = {
-    initial: { opacity: 0, y: 20 },
+    initial: reduceMotion ? false : { opacity: 0, y: 20 },
     animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.6 },
+    transition: { duration: reduceMotion ? 0 : 0.6 },
   };
 
   return (
@@ -37,7 +52,7 @@ export default function Landing() {
             {/* Badge */}
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#7C3AED] bg-[#7C3AED]/10 text-sm">
               <span>🛡️</span>
-              <span className="font-semibold tracking-wide">Multi-agent AI security gateway</span>
+              <span className="font-semibold tracking-wide">AI security check API · English, বাংলা, Banglish</span>
             </div>
 
             {/* Headline */}
@@ -55,15 +70,14 @@ export default function Landing() {
                 </span>
               </h1>
               <p className="max-w-xl text-base font-medium leading-7 text-slate-600 sm:text-lg sm:leading-8">
-                Put an explainable security checkpoint between your users and an LLM. Screen prompts for injection,
-                jailbreaks, and sensitive data before they move forward.
+                Protect the chatbot you already have with Prohori’s Security Check API. Businesses starting from scratch can explore a future hosted-chatbot pilot built around the same security workflow. Language-specific evaluation is in progress.
               </p>
             </div>
 
             {/* CTA Buttons */}
             <div className="flex flex-wrap gap-4">
               <motion.button
-                onClick={() => navigate('/login')}
+                onClick={() => navigate('/developers')}
                 className="min-h-12 rounded-xl px-6 py-3 font-semibold text-white shadow-md shadow-indigo-600/15 sm:px-8 sm:py-4"
                 style={{
                   backgroundImage: 'linear-gradient(135deg, #4F46E5, #2563EB)',
@@ -71,15 +85,15 @@ export default function Landing() {
                 whileHover={{ scale: 1.01, boxShadow: '0 10px 24px rgba(79, 70, 229, 0.16)' }}
                 whileTap={{ scale: 0.98 }}
               >
-                Get Started <ArrowRight className="inline w-5 h-5 ml-2" />
+                API Quickstart <ArrowRight className="inline w-5 h-5 ml-2" />
               </motion.button>
               <motion.button
-                onClick={() => navigate('/login')}
+                onClick={() => navigate('/chat')}
                 className="min-h-12 rounded-xl border border-[#2A2A38] bg-white px-6 py-3 font-semibold transition-colors hover:bg-slate-50 sm:px-8 sm:py-4"
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
               >
-                Sign In
+                Try chat demo
               </motion.button>
             </div>
 
@@ -93,9 +107,9 @@ export default function Landing() {
 
           {/* RIGHT COLUMN: Live Demo */}
           <motion.div
-            initial={{ opacity: 0, x: 20 }}
+            initial={reduceMotion ? false : { opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
+            transition={{ duration: reduceMotion ? 0 : 0.8, delay: reduceMotion ? 0 : 0.2 }}
           >
             <HeroAgentDemo />
             <div className="mt-6 text-center">
@@ -223,7 +237,7 @@ export default function Landing() {
             description="Fast classification: BENIGN, SUSPICIOUS, or MALICIOUS"
             expanded={expandedAgent === 'triage'}
             onClick={() => setExpandedAgent(expandedAgent === 'triage' ? null : 'triage')}
-            sampleOutput='{"classification": "SUSPICIOUS", "risk_score": 0.78, "fast_lane": false}'
+            sampleOutput='{"classification": "SUSPICIOUS", "route": "debate"}'
           />
           <AgentCard
             emoji="🔴"
@@ -232,7 +246,7 @@ export default function Landing() {
             description="Builds the case for blocking the prompt"
             expanded={expandedAgent === 'prosecutor'}
             onClick={() => setExpandedAgent(expandedAgent === 'prosecutor' ? null : 'prosecutor')}
-            sampleOutput='"Detected 3 matched attack signatures: prompt injection, jailbreak attempt, PII extraction"'
+            sampleOutput='"Possible instruction override and hidden-content request"'
           />
           <AgentCard
             emoji="🟢"
@@ -241,7 +255,7 @@ export default function Landing() {
             description="Searches for legitimate explanations"
             expanded={expandedAgent === 'defender'}
             onClick={() => setExpandedAgent(expandedAgent === 'defender' ? null : 'defender')}
-            sampleOutput='"Could be a legitimate stress test. No prior violation history from this user. Educational context detected."'
+            sampleOutput='"A benign explanation is possible; available context is not proof of intent."'
           />
           <AgentCard
             emoji="🟡"
@@ -281,6 +295,16 @@ export default function Landing() {
             description="Safe prompts can pass quickly while suspicious requests receive deeper review"
           />
           <FeatureCard
+            icon={<GitBranch />}
+            title="Check API for your own model"
+            description="Ask Prohori for a security verdict first; your server calls its selected LLM only when policy allows."
+          />
+          <FeatureCard
+            icon={<Bot />}
+            title="Hosted chatbot pilot"
+            description="A future design-partner offer for companies without a chatbot; not yet a production-ready business chatbot."
+          />
+          <FeatureCard
             icon={<Shield />}
             title="Admin visibility"
             description="Review high-risk alerts, request details, and security verdicts from the dashboard"
@@ -303,18 +327,24 @@ export default function Landing() {
       {/* ═══════════════════════════════════════════════════════════ */}
       <Section id="pricing">
         <div className="overflow-hidden rounded-[2rem] border border-indigo-200/70 bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900 p-7 text-white shadow-2xl shadow-indigo-950/15 sm:p-12 lg:p-14">
-          <div className="grid items-center gap-8 lg:grid-cols-[1fr_auto]">
+          <div className="grid items-start gap-8 lg:grid-cols-[1fr_auto]">
             <div>
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">Plans for your next step</p>
-              <h2 className="max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl">Start with the protection you need.</h2>
-              <p className="mt-4 max-w-2xl text-sm font-medium leading-6 text-indigo-100/80 sm:text-base">Compare available plans in the app. Checkout is currently a simulated flow and does not process real payments.</p>
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">MVP pricing · pilot stage</p>
+              <h2 className="max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl">Clear pilot terms. No made-up accuracy or usage price.</h2>
+              <p className="mt-4 max-w-2xl text-sm font-medium leading-6 text-indigo-100/80 sm:text-base">
+                API pilots are quoted by request volume and measured provider usage. A company chatbot is a design-partner pilot priced by scope. Prohori checkout is simulated; no real payment is taken.
+              </p>
+              <div className="mt-5 inline-flex items-start gap-3 rounded-xl border border-cyan-100/25 bg-indigo-300/15 px-4 py-3 text-sm leading-6 text-white">
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-cyan-300" />
+                <span><strong>Student offer:</strong> verified students are intended to receive a standing 25% discount on eligible paid Prohori plans when commercial billing launches. Not redeemable through the demo checkout.</span>
+              </div>
             </div>
             <motion.button
               onClick={() => navigate('/pricing')}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 font-bold text-indigo-800 shadow-lg transition hover:bg-cyan-50"
               whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.98 }}
             >
-              Explore plans <ArrowRight className="h-4 w-4" />
+              See pricing references <ArrowRight className="h-4 w-4" />
             </motion.button>
           </div>
         </div>
@@ -331,7 +361,8 @@ export default function Landing() {
           </div>
           <div className="space-y-3">
             {[
-              ['Does Prohori replace my LLM?', 'No. Prohori sits in front of an LLM as a security gateway.'],
+              ['Does Prohori replace my LLM?', 'The Security Check API does not replace your LLM. Your app calls its own model after an ALLOW verdict. A hosted company-chatbot pilot is planned for teams without an existing chatbot.'],
+              ['Does it guarantee English, Bangla, and Banglish accuracy?', 'No accuracy claim is made yet. Language-specific evaluation is in progress; automatic script detection cannot reliably distinguish romanized Bangla from English.'],
               ['Does every request trigger a full debate?', 'No. Triage can pass requests it classifies as safe without starting the debate.'],
               ['Can I see why a request was blocked?', 'The security panel shows the verdict, confidence, risk level, and reason.'],
               ['Are payments live?', 'No. The current checkout is a simulation and does not process real payments.'],
@@ -374,10 +405,7 @@ export default function Landing() {
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-10 border-b border-white/10 pb-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <div className="max-w-sm">
-              <div className="mb-4 flex items-center gap-3">
-                <span className="rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 p-2.5"><Shield className="h-5 w-5 text-white" /></span>
-                <div><p className="font-bold tracking-tight">Prohori AI</p><p className="text-xs font-medium text-indigo-200/70">Security Gateway</p></div>
-              </div>
+              <ProhoriBrand size="md" subtitle="AI security gateway" inverse className="mb-4" />
               <p className="text-sm font-medium leading-6 text-indigo-100/70">Every prompt defended. Every verdict explained.</p>
               <p className="mt-4 text-xs leading-5 text-indigo-200/50">An explainable checkpoint between users and language models.</p>
             </div>
@@ -386,7 +414,7 @@ export default function Landing() {
               { label: 'Four-agent pipeline', href: '#solution' },
               { label: 'Features', href: '#features' },
               { label: 'FAQ', href: '#faq' },
-            ]} />
+            ]} onNavigate={navigate} />
             <FooterGroup title="Product" links={[
               { label: 'Plans', href: '#pricing' },
               { label: 'Sign in', href: '/login' },
@@ -421,13 +449,14 @@ export default function Landing() {
 function Section({ children, id }: { children: React.ReactNode; id?: string }) {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: '-100px' });
+  const reduceMotion = useReducedMotion();
 
   return (
     <motion.section
       ref={ref}
-      initial={{ opacity: 0, y: 50 }}
-      animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 50 }}
-      transition={{ duration: 0.8 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 28 }}
+      animate={reduceMotion || isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }}
+      transition={{ duration: reduceMotion ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }}
       id={id}
       className="mx-auto max-w-7xl scroll-mt-24 px-4 py-14 sm:px-6 sm:py-20"
     >

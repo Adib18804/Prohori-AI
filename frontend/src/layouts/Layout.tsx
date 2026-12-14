@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { Shield, ShieldCheck, LayoutDashboard, AlertTriangle, Settings, LogOut, MessagesSquare, Menu, X } from 'lucide-react';
+import { ShieldCheck, LayoutDashboard, AlertTriangle, Settings, LogOut, MessagesSquare, Menu, X, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { WorkspaceNavigationContext } from '@/contexts/WorkspaceNavigationContext';
+import { ProhoriBrand, ProhoriMark } from '@/components/brand/ProhoriBrand';
 
 export default function Layout() {
   const { isAuthenticated, isAdmin, isSuperAdmin, logout, user } = useAuth();
@@ -23,9 +24,10 @@ export default function Layout() {
 
   const navigation = [
     { name: 'Protected Chat', href: '/chat', icon: MessagesSquare },
+    { name: 'Profile', href: '/profile', icon: User },
+    { name: 'Settings', href: '/settings', icon: Settings },
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, adminOnly: true },
     { name: 'Incidents', href: '/incidents', icon: AlertTriangle, adminOnly: true },
-    { name: 'Settings', href: '/settings', icon: Settings, adminOnly: true },
     { name: 'Admin Panel', href: '/admin', icon: ShieldCheck, superAdminOnly: true },
   ];
   const isActive = (href: string) => href === '/chat'
@@ -35,9 +37,8 @@ export default function Layout() {
   const Drawer = (
     <aside className="flex h-full w-full flex-col border-r border-stone-200 bg-[#f3f2ee] text-slate-900 shadow-2xl">
       <div className="flex h-[4.5rem] items-center justify-between border-b border-stone-200 px-4">
-        <Link to="/chat" className="group flex items-center gap-2.5" onClick={() => setMenuOpen(false)}>
-          <div className="rounded-xl bg-teal-700 p-2.5"><Shield className="h-5 w-5 text-white" /></div>
-          <span><span className="block text-sm font-bold leading-tight tracking-tight">Prohori AI</span><span className="text-[11px] text-slate-500">Security workspace</span></span>
+        <Link to="/chat" className="group" onClick={() => setMenuOpen(false)}>
+          <ProhoriBrand size="md" subtitle="Security workspace" />
         </Link>
         <button type="button" onClick={() => setMenuOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-white" aria-label="Close navigation"><X className="h-5 w-5" /></button>
       </div>
@@ -69,7 +70,7 @@ export default function Layout() {
   return <div className="flex h-[100dvh] min-h-0 overflow-hidden bg-[#fbfaf8]">
     {/* Narrow profile rail keeps the workspace focused; the profile opens all navigation. */}
     <aside className={`${isChatRoute ? 'hidden' : 'hidden md:flex'} h-full w-[4.5rem] shrink-0 flex-col items-center border-r border-stone-200 bg-[#f3f2ee] py-4`}>
-      <Link to="/chat" aria-label="Prohori AI home" className="grid h-11 w-11 place-items-center rounded-xl bg-teal-700 text-white"><Shield className="h-5 w-5" /></Link>
+      <Link to="/chat" aria-label="Prohori AI home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriMark size="md" /></Link>
       <div className="mt-auto">
         <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open profile and navigation" aria-expanded={menuOpen} className="group flex flex-col items-center gap-1 rounded-xl p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
           <span className="grid h-10 w-10 place-items-center rounded-full bg-teal-700 text-sm font-bold text-white">{user?.username?.[0]?.toUpperCase() || 'U'}</span>
@@ -85,7 +86,7 @@ export default function Layout() {
 
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="z-30 flex h-14 shrink-0 items-center justify-between border-b border-stone-200 bg-[#f3f2ee] px-3 md:hidden">
-        <Link to="/chat" className="flex items-center gap-2"><span className="rounded-lg bg-teal-700 p-1.5"><Shield className="h-4 w-4 text-white" /></span><span className="text-sm font-semibold text-slate-900">Prohori AI</span></Link>
+        <Link to="/chat" aria-label="Prohori AI home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriBrand size="sm" /></Link>
         <button type="button" onClick={() => setMenuOpen(true)} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-white" aria-label="Open profile and navigation"><Menu className="h-5 w-5" /></button>
       </header>
       <main className={`relative min-h-0 min-w-0 flex-1 ${isChatRoute ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'}`}><WorkspaceNavigationContext.Provider value={() => setMenuOpen(true)}><Outlet /></WorkspaceNavigationContext.Provider></main>

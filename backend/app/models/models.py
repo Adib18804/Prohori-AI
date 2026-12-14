@@ -416,6 +416,68 @@ class APIUsage(Base):
     user = relationship("User", foreign_keys=[user_id])
 
 
+class GatewayTenant(Base):
+    """MVP tenant boundary: one tenant is owned by one Prohori user."""
+    __tablename__ = "gateway_tenants"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    owner_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    name = Column(String(120), nullable=False, default="My workspace")
+    monthly_request_limit = Column(Integer, nullable=False, default=1000)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    owner = relationship("User")
+
+
+class GatewayAPIKey(Base):
+    """Only a SHA-256 digest is persisted; the plaintext is returned once."""
+    __tablename__ = "gateway_api_keys"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey("gateway_tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    key_prefix = Column(String(32), nullable=False, index=True)
+    key_hash = Column(String(64), nullable=False, unique=True)
+    is_revoked = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_used_at = Column(DateTime(timezone=True))
+    tenant = relationship("GatewayTenant")
+
+
+class GatewayUsage(Base):
+    """Privacy-minimized request metering; never stores prompt or completion text."""
+    __tablename__ = "gateway_usage"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey("gateway_tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    api_key_id = Column(UUID(as_uuid=True), ForeignKey("gateway_api_keys.id", ondelete="SET NULL"), nullable=True)
+    request_id = Column(String(36), nullable=False, index=True)
+    prompt_hash = Column(String(64), nullable=False)
+    model = Column(String(160), nullable=False)
+    providers = Column(JSONB, nullable=False, default=list)
+    provider_calls = Column(Integer, nullable=False, default=0)
+    input_tokens = Column(Integer, nullable=False, default=0)
+    output_tokens = Column(Integer, nullable=False, default=0)
+    total_tokens = Column(Integer, nullable=False, default=0)
+    estimated_cost_usd = Column(DECIMAL(14, 8), nullable=True)
+    verdict = Column(String(20), nullable=False)
+    status = Column(String(30), nullable=False, default="completed")
+    latency_ms = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
+class GatewayAttackFingerprint(Base):
+    """Tenant-curated exact confirmed attack signatures; semantic matches never auto-block."""
+    __tablename__ = "gateway_attack_fingerprints"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey("gateway_tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    prompt_hash = Column(String(64), nullable=False)
+    label = Column(String(160), nullable=False, default="Confirmed attack")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    __table_args__ = (Index("uq_gateway_fingerprint_tenant_hash", "tenant_id", "prompt_hash", unique=True),)
+
+
 class ViolationLog(Base):
     __tablename__ = "violation_logs"
 

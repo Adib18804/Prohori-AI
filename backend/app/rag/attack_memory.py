@@ -63,6 +63,13 @@ class AttackMemory:
             return matches
         
         except Exception as e:
+            # A failed pgvector query can leave PostgreSQL's transaction in an
+            # aborted state; clear it so the caller can still persist a safe
+            # verdict and usage event after treating RAG as unavailable.
+            try:
+                self.db.rollback()
+            except Exception:
+                pass
             logger.error("Failed to retrieve similar attacks", exc_info=e)
             return []
     

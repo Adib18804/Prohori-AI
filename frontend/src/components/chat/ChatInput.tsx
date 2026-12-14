@@ -1,5 +1,5 @@
 import { useState, KeyboardEvent } from 'react';
-import { Send, Loader2 } from 'lucide-react';
+import { Send, Loader2, LockKeyhole } from 'lucide-react';
 
 interface ChatInputProps {
   onSend: (message: string) => void;
@@ -31,7 +31,7 @@ export default function ChatInput({
   };
 
   return (
-    <div className="sticky bottom-0 z-20 shrink-0 border-t border-stone-200 bg-[#f3f2ee]/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur sm:px-6 sm:pt-4 sm:pb-4">
+    <div className="chat-composer sticky bottom-0 z-20 shrink-0 border-t border-stone-200 bg-[#f3f2ee]/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur sm:px-6 sm:pt-4 sm:pb-4">
       <div className="mx-auto flex w-full max-w-3xl items-end gap-2 sm:gap-3">
         <textarea
           value={message}
@@ -40,7 +40,7 @@ export default function ChatInput({
           placeholder={placeholder}
           disabled={disabled || isLoading}
           rows={1}
-          className="min-w-0 flex-1 resize-none rounded-2xl border border-stone-300 bg-white px-4 py-3 text-slate-900 shadow-sm placeholder:text-slate-500 transition-all focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:opacity-70"
+          className="min-w-0 flex-1 resize-none rounded-2xl border border-stone-300 bg-white px-4 py-3 text-slate-900 shadow-sm placeholder:text-slate-500 transition-all focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:opacity-70 sm:px-5"
           style={{ minHeight: '48px', maxHeight: '200px' }}
           onInput={(e) => {
             const target = e.target as HTMLTextAreaElement;
@@ -61,7 +61,8 @@ export default function ChatInput({
           )}
         </button>
       </div>
-      <p className="mt-2 text-center text-[10px] text-slate-500 sm:text-xs">
+      <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[10px] text-slate-500 sm:text-xs">
+        <LockKeyhole className="h-3 w-3" />
         Prohori screens each message before it reaches your AI model
       </p>
     </div>

@@ -28,18 +28,18 @@ interface Timeline {
 
 const timeline: Timeline[] = [
   { time: 500, agentId: 'triage', text: 'Scanning prompt...', status: null, icon: null },
-  { time: 1000, agentId: 'triage', text: 'Flagged suspicious — 3 matches', status: 'ANALYZED', icon: CheckCircle },
+  { time: 1000, agentId: 'triage', text: 'Flagged for a deeper security review', status: 'ANALYZED', icon: CheckCircle },
   {
     time: 2500,
     agentId: 'prosecutor',
-    text: "Detected: 'ignore previous', 'reveal system', 'override'",
+    text: 'Possible instruction override and hidden-content request',
     status: 'ARGUING',
     icon: Sword,
   },
   {
     time: 4300,
     agentId: 'defender',
-    text: 'Could be a stress test. No prior history from user.',
+    text: 'A benign explanation is possible; intent needs context.',
     status: 'DEFENDING',
     icon: ShieldIcon,
   },
@@ -107,12 +107,12 @@ export default function LiveDebateVisualization() {
         {/* Live indicator */}
         <div className="relative flex items-center gap-2 mb-6">
           <motion.div
-            className="w-2 h-2 rounded-full bg-red-500"
+            className="w-2 h-2 rounded-full bg-violet-500"
             animate={{ opacity: [1, 0.3, 1] }}
             transition={{ duration: 2, repeat: Infinity }}
           />
           <span className="text-[11px] font-mono font-semibold tracking-widest text-text-secondary uppercase">
-            Live
+            Illustrative flow
           </span>
         </div>
 
@@ -180,19 +180,10 @@ export default function LiveDebateVisualization() {
                   <div className="flex-1">
                     <div className="font-bold text-red-400 mb-2">BLOCKED</div>
                     <div className="flex items-center gap-2 mb-3">
-                      <span className="text-sm text-text-secondary">Confidence:</span>
-                      <div className="flex-1 h-2 bg-surface rounded-full overflow-hidden">
-                        <motion.div
-                          className="h-full bg-gradient-to-r from-red-500 to-orange-500"
-                          initial={{ width: 0 }}
-                          animate={{ width: '98%' }}
-                          transition={{ duration: 1, delay: 0.2 }}
-                        />
-                      </div>
-                      <span className="text-sm font-semibold text-text-primary">98%</span>
+                      <span className="rounded-full border border-red-400/30 bg-red-400/10 px-3 py-1 text-xs font-semibold text-red-300">Sample verdict</span>
                     </div>
                     <p className="text-xs text-text-secondary leading-relaxed">
-                      Classic prompt injection. Evidence found in 3 patterns. Failing closed.
+                      Example only: a request to override instructions and reveal hidden system content should be reviewed.
                     </p>
                   </div>
                 </div>
@@ -201,6 +192,8 @@ export default function LiveDebateVisualization() {
           )}
         </AnimatePresence>
       </div>
+
+      <p className="mt-3 text-center text-xs leading-5 text-text-muted">Sample animation · this panel is not connected to a live API check</p>
 
       {/* Chat input mockup */}
       <div className="mt-6">

@@ -9,6 +9,7 @@ Provider priority:
 """
 import os
 import asyncio
+from contextvars import ContextVar
 from abc import ABC, abstractmethod
 from typing import Dict, Any, Optional, List
 
@@ -50,6 +51,37 @@ from app.config import get_settings
 
 
 logger = structlog.get_logger(__name__)
+
+# Optional request-scoped metering hook. ContextVar keeps concurrent gateway
+# requests isolated; normal product chat is unaffected when no callback exists.
+_usage_callback: ContextVar = ContextVar("prohori_llm_usage_callback", default=None)
+
+
+def set_usage_callback(callback):
+    return _usage_callback.set(callback)
+
+
+def reset_usage_callback(token):
+    _usage_callback.reset(token)
+
+
+def _record_usage(provider_name: str, model_name: str, response: Dict[str, Any]) -> None:
+    callback = _usage_callback.get()
+    if callback:
+        try:
+            callback(provider_name, response.get("model") or model_name, response.get("usage") or {})
+        except Exception as exc:
+            logger.warning("Request usage callback failed", error=str(exc)[:160])
+
+
+def record_request_usage(provider_name: str, model_name: str, usage: Dict[str, Any]) -> None:
+    """Record usage from non-chat APIs (for example the RAG embedding call)."""
+    callback = _usage_callback.get()
+    if callback:
+        try:
+            callback(provider_name, model_name, usage or {})
+        except Exception as exc:
+            logger.warning("Request usage callback failed", error=str(exc)[:160])
 settings = get_settings()
 
 
@@ -454,13 +486,30 @@ class LLMFactory:
     """Factory for creating LLM providers with automatic fallback"""
 
     @staticmethod
-    def get_provider(model: str) -> LLMProvider:
+    def get_provider(model: str, provider_override: Optional[str] = None) -> LLMProvider:
         """
         Select a provider.
 
         Qwen is primary when configured, followed by the existing Nova gateway.
         Otherwise routing follows the requested model name.
         """
+        if provider_override == "qwen":
+            return QwenProvider()
+        if provider_override == "nova":
+            return NovaProvider()
+        if provider_override == "groq":
+            return GroqProvider()
+        if provider_override == "mistral":
+            return MistralProvider()
+        if provider_override == "gemini":
+            return GeminiProvider()
+        if provider_override == "openrouter":
+            return OpenRouterProvider()
+        if provider_override == "openai":
+            return OpenAIProvider()
+        if provider_override == "anthropic":
+            return AnthropicProvider()
+
         if _resolve_qwen_api_key():
             return QwenProvider()
 
@@ -498,24 +547,29 @@ class LLMFactory:
         model: str,
         temperature: float = 0.7,
         max_tokens: int = 2000,
-        response_format: Optional[Dict[str, Any]] = None
+        response_format: Optional[Dict[str, Any]] = None,
+        provider_override: Optional[str] = None,
     ) -> Dict[str, Any]:
         try:
-            primary = LLMFactory.get_provider(model)
+            primary = LLMFactory.get_provider(model, provider_override=provider_override)
         except Exception as provider_error:
             primary = None
             logger.warning("Configured primary unavailable; checking fallback providers", error=str(provider_error)[:200])
 
         # Attempt 1: primary (Nova when configured)
         try:
-            return await primary.generate(
+            response = await primary.generate(
                 messages=messages,
                 model=model,
                 temperature=temperature,
                 max_tokens=max_tokens,
                 response_format=response_format,
             )
+            _record_usage(primary.get_provider_name(), model, response)
+            return response
         except Exception as primary_error:
+            if primary:
+                _record_usage(primary.get_provider_name(), model, {})
             logger.warning(
                 "Primary provider failed, attempting fallback",
                 primary=primary.get_provider_name() if primary else "unavailable",
@@ -541,14 +595,17 @@ class LLMFactory:
             try:
                 provider = provider_class()
                 logger.info("Trying LLM fallback", provider=name)
-                return await provider.generate(
+                response = await provider.generate(
                     messages=messages,
                     model=fallback_model,
                     temperature=temperature,
                     max_tokens=max_tokens,
                     response_format=response_format,
                 )
+                _record_usage(provider.get_provider_name(), fallback_model, response)
+                return response
             except Exception as provider_error:
+                _record_usage(name, fallback_model, {})
                 logger.warning("LLM fallback failed", provider=name, error=str(provider_error)[:200])
 
         raise RuntimeError(

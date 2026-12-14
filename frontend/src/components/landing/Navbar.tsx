@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Shield, Menu, X, ArrowRight } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { Menu, X, ArrowRight } from 'lucide-react';
+import { ProhoriBrand } from '@/components/brand/ProhoriBrand';
 
 export default function Navbar() {
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -19,14 +21,23 @@ export default function Navbar() {
   const links = [
     { label: 'Features', href: '#features' },
     { label: 'How It Works', href: '#how-it-works' },
+    { label: 'API Quickstart', href: '/developers' },
     { label: 'Pricing', href: '#pricing' },
     { label: 'FAQ', href: '#faq' },
   ];
 
   const scrollToSection = (href: string) => {
+    if (href.startsWith('/')) {
+      navigate(href);
+      setMobileMenuOpen(false);
+      return;
+    }
     const element = document.querySelector(href);
     if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+      element.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+      setMobileMenuOpen(false);
+    } else {
+      navigate(`/${href}`);
       setMobileMenuOpen(false);
     }
   };
@@ -35,8 +46,9 @@ export default function Navbar() {
     <>
       <motion.nav
         className="fixed top-0 left-0 right-0 z-50 transition-all duration-300"
-        initial={{ y: -100 }}
-        animate={{ y: 0 }}
+        initial={reduceMotion ? false : { y: -100, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
         style={{
           backgroundColor: scrolled ? 'rgba(255, 255, 255, 0.94)' : 'transparent',
           backdropFilter: scrolled ? 'blur(16px)' : 'none',
@@ -47,16 +59,14 @@ export default function Navbar() {
           <div className="flex items-center justify-between h-20">
             {/* Logo */}
             <button
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              onClick={() => {
+                if (window.location.pathname !== '/') navigate('/');
+                else window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+                setMobileMenuOpen(false);
+              }}
               className="flex items-center gap-2.5 group focus-ring-premium"
             >
-              <div className="p-2 rounded-lg bg-gradient-to-br from-violet to-magenta shadow-glow-sm group-hover:shadow-glow transition-shadow">
-                <Shield className="w-5 h-5 text-white" />
-              </div>
-              <div className="flex flex-col">
-                <span className="font-bold text-base tracking-tight text-text-primary">Prohori AI</span>
-                <span className="text-[10px] text-text-muted tracking-wider uppercase">Security Gateway</span>
-              </div>
+              <ProhoriBrand size="sm" subtitle="AI security gateway" />
             </button>
 
             {/* Desktop Links */}
@@ -107,9 +117,9 @@ export default function Navbar() {
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -20 }}
+            initial={reduceMotion ? false : { opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: -20 }}
             className="fixed inset-0 z-40 lg:hidden bg-background pt-24 px-6"
           >
             <div className="space-y-2">
