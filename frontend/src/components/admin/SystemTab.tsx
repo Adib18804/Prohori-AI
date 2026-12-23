@@ -54,7 +54,7 @@ export default function SystemTab() {
           </CardHeader>
           <CardContent>
             <Badge
-              variant={health?.database === 'healthy' ? 'default' : 'destructive'}
+              variant={health?.database === 'healthy' ? 'default' : 'danger'}
               className="text-sm"
             >
               {health?.database || 'Loading...'}
@@ -120,7 +120,7 @@ export default function SystemTab() {
                 <p className="font-medium">Database Status</p>
                 <p className="text-sm text-gray-400">Connection pool</p>
               </div>
-              <Badge variant={health?.database === 'healthy' ? 'default' : 'destructive'}>
+              <Badge variant={health?.database === 'healthy' ? 'default' : 'danger'}>
                 {health?.database || 'unknown'}
               </Badge>
             </div>
@@ -180,7 +180,7 @@ export default function SystemTab() {
             </div>
             <div className="flex items-center justify-between p-3 bg-gray-800 rounded">
               <span className="text-sm">ML Classifier</span>
-              <Badge variant="secondary">Disabled</Badge>
+              <Badge variant="outline">Disabled</Badge>
             </div>
             <div className="flex items-center justify-between p-3 bg-gray-800 rounded">
               <span className="text-sm">Real-time Updates</span>

@@ -6,7 +6,7 @@ import pytest
 import asyncio
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from app.models import Base
+from app.database.session import Base
 from app.config import get_settings
 
 # Test database setup

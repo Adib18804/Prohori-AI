@@ -50,7 +50,8 @@ def init_db():
     """
     try:
         # Import all models to ensure they're registered
-        from app.models import models
+        from app.models import models  # noqa: F401
+        from app.models import product  # noqa: F401
         
         # Create all tables
         Base.metadata.create_all(bind=engine)
@@ -59,6 +60,8 @@ def init_db():
         # existing ones. Keep this additive upgrade idempotent so databases
         # created before gateway cost metering can start safely.
         with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE product_notifications ADD COLUMN IF NOT EXISTS kind VARCHAR(20) NOT NULL DEFAULT 'info'"))
+            connection.execute(text("ALTER TABLE product_notifications ADD COLUMN IF NOT EXISTS ends_at VARCHAR(40)"))
             connection.execute(text(
                 "ALTER TABLE gateway_usage "
                 "ADD COLUMN IF NOT EXISTS estimated_cost_usd NUMERIC(14, 8)"

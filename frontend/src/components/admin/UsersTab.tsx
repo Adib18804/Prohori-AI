@@ -5,19 +5,15 @@ import {
   ChevronRight, 
   MoreVertical, 
   Eye, 
-  ShieldCheck, 
   UserCheck, 
   UserX, 
   Trash2, 
   RefreshCw, 
   Shield, 
   Crown,
-  CreditCard,
-  User as UserIcon,
-  Filter
+  CreditCard
 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/Badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
 import UserDetailModal from './UserDetailModal';

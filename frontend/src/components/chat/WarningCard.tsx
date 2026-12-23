@@ -16,7 +16,7 @@ export default function WarningCard({
   onUnderstood,
 }: WarningCardProps) {
   return (
-    <div className="my-2 rounded-xl border border-amber-400/30 bg-amber-400/[0.07] p-4 sm:p-5">
+    <div className="my-2 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
       <div className="flex items-start gap-3 sm:gap-4">
         <div className="hidden rounded-lg bg-amber-100 p-2.5 sm:block">
           <AlertTriangle className="h-5 w-5 text-amber-700" />
@@ -30,7 +30,7 @@ export default function WarningCard({
               {warningsLeft} warning{warningsLeft !== 1 ? 's' : ''} left
             </span>
           </div>
-          <p className="mb-4 break-words text-sm leading-6 text-slate-200">
+          <p className="mb-4 break-words text-sm leading-6 text-amber-950">
             {reason || 'Your last message was flagged as potentially malicious. Continuing this behavior may result in account suspension.'}
           </p>
           <div className="flex flex-wrap gap-3">

@@ -11,7 +11,7 @@ import structlog
 
 from app.database import get_db
 from app.api.deps import get_current_user
-from app.models import User, Incident, AuditEvent
+from app.models import User, Incident, AuditEvent, Plan, SystemSetting, ProductNotification
 from app.models.models import ProtectedRequest, Verdict
 
 logger = structlog.get_logger(__name__)
@@ -93,6 +93,10 @@ class BanRequest(BaseModel):
     duration_hours: Optional[int] = None
     permanent: Optional[bool] = False
     reason: Optional[str] = "Banned by administrator."
+
+
+class RestoreRequest(BaseModel):
+    reason: Optional[str] = "Account restored by administrator."
 
 
 # User Management
@@ -305,6 +309,12 @@ async def warn_user(
         success=True,
     )
     db.add(audit)
+    db.add(ProductNotification(
+        user_id=user.id,
+        title=f"Account warning #{user.warnings_count}",
+        body=body.reason or "Policy violation warning issued by admin.",
+        kind="warning",
+    ))
     db.commit()
     db.refresh(user)
 
@@ -380,6 +390,13 @@ async def ban_user(
         success=True,
     )
     db.add(audit)
+    db.add(ProductNotification(
+        user_id=user.id,
+        title="Account permanently suspended" if body.permanent else "Account temporarily suspended",
+        body=body.reason or "Suspended by administrator.",
+        kind="permanent" if body.permanent else "temporary",
+        ends_at=None if body.permanent else ban_until.isoformat(),
+    ))
     db.commit()
     db.refresh(user)
 
@@ -398,6 +415,106 @@ async def ban_user(
         "permanent": body.permanent,
         "reason": body.reason,
     }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Restore / Unban User
+# ─────────────────────────────────────────────────────────────────────────────
+@router.post("/users/{user_id}/unban")
+async def unban_user(
+    user_id: str,
+    body: RestoreRequest = RestoreRequest(),
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Restore a suspended or deactivated user account."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user.banned_until = None
+    user.ban_reason = None
+    user.is_active = True
+
+    audit = AuditEvent(
+        event_type="admin.user.unban",
+        user_id=user.id,
+        event_data={
+            "restored_user_id": str(user.id),
+            "restored_user_email": user.email,
+            "reason": body.reason,
+            "issued_by_admin_id": str(admin.id),
+            "issued_by_admin_email": admin.email,
+        },
+        risk_level="LOW",
+        success=True,
+    )
+    db.add(audit)
+    db.add(ProductNotification(
+        user_id=user.id,
+        title="Account restored",
+        body=body.reason or "Your account has been restored by an administrator.",
+        kind="restored",
+    ))
+    db.commit()
+    db.refresh(user)
+
+    logger.info(
+        "admin_restored_user",
+        target_user=str(user.id),
+        admin=str(admin.id),
+    )
+
+    return {
+        "status": "restored",
+        "user_id": str(user.id),
+        "reason": body.reason,
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Account Moderation History
+# ─────────────────────────────────────────────────────────────────────────────
+@router.get("/users/{user_id}/history")
+async def get_user_history(
+    user_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Return moderation audit history (warnings, suspensions, restorations)."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    events = (
+        db.query(AuditEvent)
+        .filter(
+            AuditEvent.user_id == user.id,
+            AuditEvent.event_type.in_(["admin.user.warn", "admin.user.ban", "admin.user.unban"]),
+        )
+        .order_by(AuditEvent.created_at.desc())
+        .limit(50)
+        .all()
+    )
+
+    history = []
+    for ev in events:
+        data = ev.event_data or {}
+        ts = ev.created_at
+        if ts is not None and ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        history.append({
+            "id": str(ev.id),
+            "event_type": ev.event_type,
+            "reason": data.get("reason"),
+            "duration": data.get("duration"),
+            "permanent": data.get("permanent"),
+            "banned_until": data.get("banned_until"),
+            "issued_by": data.get("issued_by_admin_email"),
+            "created_at": ts.isoformat() if ts else None,
+        })
+
+    return {"user_id": user_id, "history": history}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -506,19 +623,19 @@ async def get_revenue(
     admin: User = Depends(require_admin)
 ):
     """Get revenue metrics"""
-    # Count paying users per plan
+    # Count paying users per plan (Plan stores decimal price in `price`)
     result = db.execute(text("""
         SELECT 
             u.plan_code,
             p.name as plan_name,
-            p.price_usd_cents,
+            ROUND(p.price * 100)::int as price_usd_cents,
             COUNT(u.id) as user_count,
-            (COUNT(u.id) * p.price_usd_cents) as monthly_revenue_cents
+            ROUND(COUNT(u.id) * p.price * 100)::int as monthly_revenue_cents
         FROM users u
         JOIN plans p ON u.plan_code = p.code
         WHERE u.plan_code != 'free' AND u.is_active = true
-        GROUP BY u.plan_code, p.name, p.price_usd_cents
-        ORDER BY p.sort_order;
+        GROUP BY u.plan_code, p.name, p.price
+        ORDER BY p.price ASC;
     """))
     
     revenue_by_plan = []
@@ -576,14 +693,14 @@ async def get_request_metrics(
     
     daily_requests = [{"date": str(row.date), "count": row.request_count} for row in result]
     
-    # Verdict breakdown
+    # Verdict breakdown (column in models.Verdict is `verdict`)
     verdict_result = db.execute(text("""
         SELECT 
-            final_verdict as verdict,
+            verdict,
             COUNT(*) as count
         FROM verdicts
         WHERE created_at >= :cutoff
-        GROUP BY final_verdict;
+        GROUP BY verdict;
     """), {"cutoff": cutoff})
     
     verdict_breakdown = {row.verdict: row.count for row in verdict_result}
@@ -628,14 +745,14 @@ async def get_cost_metrics(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin)
 ):
-    """Get cost metrics"""
+    """Get cost metrics from api_usage"""
     result = db.execute(text("""
         SELECT 
-            SUM(debates) as total_debates,
-            SUM(tokens) as total_tokens,
-            SUM(cost_usd) as total_cost
-        FROM usage_logs
-        WHERE created_at >= NOW() - INTERVAL '30 days';
+            COALESCE(SUM(debates_triggered), 0) as total_debates,
+            COALESCE(SUM(total_tokens_used), 0) as total_tokens,
+            COALESCE(SUM(estimated_cost_usd), 0) as total_cost
+        FROM api_usage
+        WHERE date >= NOW() - INTERVAL '30 days';
     """))
     
     row = result.fetchone()
@@ -678,28 +795,25 @@ async def list_plans(
     admin: User = Depends(require_admin)
 ):
     """List all plans"""
-    result = db.execute(text("""
-        SELECT * FROM plans ORDER BY sort_order ASC;
-    """))
-    
-    plans = []
-    for row in result:
-        plans.append({
+    rows = db.query(Plan).order_by(Plan.price.asc()).all()
+
+    plans = [
+        {
             "id": str(row.id),
             "code": row.code,
             "name": row.name,
-            "price_usd_cents": row.price_usd_cents,
-            "currency": row.currency,
-            "interval": row.interval,
-            "monthly_debate_limit": row.monthly_debate_limit,
-            "protected_apps_limit": row.protected_apps_limit,
-            "features_json": row.features_json,
+            "price_usd_cents": int(round(float(row.price) * 100)),
+            "currency": "USD",
+            "interval": row.billing_cycle or "monthly",
+            "monthly_debate_limit": row.monthly_debates,
+            "features_json": row.features,
             "is_active": row.is_active,
-            "sort_order": row.sort_order,
-            "created_at": row.created_at.isoformat(),
-            "updated_at": row.updated_at.isoformat()
-        })
-    
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        }
+        for row in rows
+    ]
+
     return {"plans": plans}
 
 
@@ -710,20 +824,16 @@ async def create_plan(
     admin: User = Depends(require_super_admin)
 ):
     """Create new plan (super_admin only)"""
-    import json
-    db.execute(text("""
-        INSERT INTO plans (code, name, price_usd_cents, monthly_debate_limit, protected_apps_limit, features_json)
-        VALUES (:code, :name, :price, :limit, :apps, CAST(:features AS jsonb));
-    """), {
-        'code': plan.code,
-        'name': plan.name,
-        'price': plan.price_usd_cents,
-        'limit': plan.monthly_debate_limit,
-        'apps': plan.protected_apps_limit,
-        'features': json.dumps(plan.features_json)
-    })
+    new_plan = Plan(
+        code=plan.code,
+        name=plan.name,
+        price=round(plan.price_usd_cents / 100.0, 2),
+        monthly_debates=plan.monthly_debate_limit,
+        features=plan.features_json,
+    )
+    db.add(new_plan)
     db.commit()
-    
+
     return {"status": "created", "code": plan.code}
 
 
@@ -735,40 +845,32 @@ async def update_plan(
     admin: User = Depends(require_super_admin)
 ):
     """Update plan (super_admin only)"""
-    updates = []
-    params = {"code": code}
-    
+    plan = db.query(Plan).filter(Plan.code == code).first()
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+
+    updated = False
     if update.name is not None:
-        updates.append("name = :name")
-        params["name"] = update.name
+        plan.name = update.name
+        updated = True
     if update.price_usd_cents is not None:
-        updates.append("price_usd_cents = :price")
-        params["price"] = update.price_usd_cents
+        plan.price = round(update.price_usd_cents / 100.0, 2)
+        updated = True
     if update.monthly_debate_limit is not None:
-        updates.append("monthly_debate_limit = :limit")
-        params["limit"] = update.monthly_debate_limit
-    if update.protected_apps_limit is not None:
-        updates.append("protected_apps_limit = :apps")
-        params["apps"] = update.protected_apps_limit
+        plan.monthly_debates = update.monthly_debate_limit
+        updated = True
     if update.features_json is not None:
-        import json
-        updates.append("features_json = CAST(:features AS jsonb)")
-        params["features"] = json.dumps(update.features_json)
+        plan.features = update.features_json
+        updated = True
     if update.is_active is not None:
-        updates.append("is_active = :active")
-        params["active"] = update.is_active
-    
-    if not updates:
+        plan.is_active = update.is_active
+        updated = True
+
+    if not updated:
         raise HTTPException(status_code=400, detail="No updates provided")
-    
-    updates.append("updated_at = NOW()")
-    
-    db.execute(text(f"""
-        UPDATE plans SET {', '.join(updates)}
-        WHERE code = :code;
-    """), params)
+
     db.commit()
-    
+
     return {"status": "updated", "code": code}
 
 
@@ -779,9 +881,9 @@ async def get_settings(
     admin: User = Depends(require_admin)
 ):
     """Get all settings"""
-    result = db.execute(text("SELECT key, value_json FROM settings;"))
+    result = db.execute(text("SELECT key, value FROM system_settings;"))
     
-    settings = {row.key: row.value_json for row in result}
+    settings = {row.key: row.value for row in result}
     
     return {"settings": settings, "editable": admin.role == 'super_admin'}
 
@@ -793,14 +895,15 @@ async def update_settings(
     admin: User = Depends(require_super_admin)
 ):
     """Update settings (super_admin only)"""
-    import json
     for key, value in update.settings.items():
-        db.execute(text("""
-            INSERT INTO settings (key, value_json)
-            VALUES (:key, CAST(:value AS jsonb))
-            ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW();
-        """), {"key": key, "value": json.dumps(value)})
-    
+        setting = db.query(SystemSetting).filter(SystemSetting.key == key).first()
+        if setting is None:
+            setting = SystemSetting(key=key, value=value, updated_by=admin.id)
+            db.add(setting)
+        else:
+            setting.value = value
+            setting.updated_by = admin.id
+
     db.commit()
-    
+
     return {"status": "updated", "count": len(update.settings)}

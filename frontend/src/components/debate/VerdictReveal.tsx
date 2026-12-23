@@ -28,7 +28,7 @@ export function VerdictReveal({ verdict, confidence, riskLevel, reason, evidence
 
   useEffect(() => {
     const controls = animate(mv, pct, { duration: 0.8, ease: 'easeOut', delay: 0.4 });
-    return () => controls.stop;
+    return () => controls.stop();
   }, [pct, mv]);
 
   return (

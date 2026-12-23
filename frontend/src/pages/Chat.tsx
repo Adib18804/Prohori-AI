@@ -11,7 +11,7 @@ import WarningCard from '@/components/chat/WarningCard';
 import { useConversations } from '@/hooks/useConversations';
 import { useChat } from '@/hooks/useChat';
 import { useOpenWorkspaceNavigation } from '@/contexts/WorkspaceNavigationContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 
 export default function Chat() {
   const { token, logout } = useAuth();
@@ -129,17 +129,25 @@ export default function Chat() {
 
         {/* Warning Card */}
         {isCurrentlyBanned ? (
-          <div role="alert" className="mx-3 mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-red-300 sm:mx-4">
-            <p className="font-semibold">{!bannedUntil || new Date(bannedUntil).getFullYear() >= 9999 ? 'Permanently banned' : 'You are temporarily banned.'}</p>
+          <div
+            role="alert"
+            className={`mx-3 mt-3 rounded-xl border p-4 sm:mx-4 ${
+              !bannedUntil || new Date(bannedUntil).getFullYear() >= 9999
+                ? 'border-red-200 bg-red-50 text-red-950'
+                : 'border-orange-200 bg-orange-50 text-orange-950'
+            }`}
+          >
+            <p className="font-semibold">{!bannedUntil || new Date(bannedUntil).getFullYear() >= 9999 ? 'Account permanently suspended' : 'Account temporarily suspended'}</p>
             <p className="mt-1 break-words text-sm">Reason: {accountStatus?.ban_reason || trustStatus?.reason || 'Security policy violation'}</p>
-            {bannedUntil && new Date(bannedUntil).getFullYear() < 9999 && <p className="mt-1 text-sm">Ban expires at: {new Date(bannedUntil).toLocaleString()}</p>}
+            {bannedUntil && new Date(bannedUntil).getFullYear() < 9999 && <p className="mt-1 text-sm">Suspension ends: {new Date(bannedUntil).toLocaleString()}</p>}
+            <Link to="/support" className="mt-2 inline-block text-sm font-semibold underline underline-offset-4">Contact support or appeal</Link>
           </div>
         ) : (trustStatus?.action === 'warning' || warningCount > 0) && (
           <div className="shrink-0 px-3 pt-3 sm:px-4 sm:pt-4">
             <WarningCard
               warningsCount={warningCount || 1}
               warningsLeft={trustStatus?.warnings_left ?? Math.max(0, warningLimit - warningCount)}
-              reason={trustStatus.reason || 'Your message was flagged as potentially malicious'}
+              reason={trustStatus?.reason || 'Your message was flagged as potentially malicious'}
               onUnderstood={clearTrustStatus}
             />
           </div>

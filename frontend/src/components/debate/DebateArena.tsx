@@ -121,9 +121,9 @@ export function DebateArena({ triage, prosecutor, defender, verdict, ragMatches 
                   <span>CONF {(triage.confidence * 100).toFixed(0)}%</span>
                   {triage.processing_time_ms != null && <span>{triage.processing_time_ms}ms</span>}
                 </div>
-                {triage.attack_types?.length > 0 && (
+                {(triage.attack_types?.length ?? 0) > 0 && (
                   <div className="flex flex-wrap gap-1.5">
-                    {triage.attack_types.map((t) => (
+                    {triage.attack_types!.map((t) => (
                       <Badge key={t} variant="danger">{t.replace(/_/g, ' ')}</Badge>
                     ))}
                   </div>
@@ -151,9 +151,9 @@ export function DebateArena({ triage, prosecutor, defender, verdict, ragMatches 
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground">{prosecutor!.reasoning}</p>
-                    {prosecutor!.evidence?.length > 0 && (
+                    {(prosecutor!.evidence?.length ?? 0) > 0 && (
                       <ul className="space-y-1">
-                        {prosecutor!.evidence.slice(0, 3).map((e, i) => (
+                        {prosecutor!.evidence!.slice(0, 3).map((e, i) => (
                           <li key={i} className="text-xs text-muted-foreground flex gap-2">
                             <span className="text-agent-prosecutor">▸</span>
                             <span>{e}</span>

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, CreditCard, FileText, LockKeyhole, Settings as SettingsIcon, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import ProductPreferences from '@/components/ProductPreferences';
 
 export default function Settings() {
   const { isSuperAdmin } = useAuth();
@@ -15,6 +16,7 @@ export default function Settings() {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Manage your account and find Prohori AI security and privacy information.</p>
         </div>
 
+        <ProductPreferences />
         <section className="mb-5 rounded-2xl border border-teal-200 bg-teal-50/80 p-5 sm:p-6">
           <div className="flex items-start gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-teal-700 shadow-sm"><ShieldCheck className="h-5 w-5" /></span>

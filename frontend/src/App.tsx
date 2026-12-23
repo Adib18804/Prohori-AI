@@ -17,6 +17,7 @@ import Login from '@/pages/Login';
 import Chat from '@/pages/Chat';
 import Pricing from '@/pages/Pricing';
 import Billing from '@/pages/Billing';
+import ProductCenter from '@/pages/ProductCenter';
 import LandingOrDashboard from '@/pages/LandingOrDashboard';
 import Developers from '@/pages/Developers';
 import ApiDocsPage from '@/pages/ApiDocsPage';
@@ -35,6 +36,7 @@ import AttacksTab from '@/pages/admin/AttacksTab';
 import SystemTab from '@/pages/admin/SystemTab';
 import SettingsTab from '@/pages/admin/SettingsTab';
 import DocsAdmin from '@/pages/admin/DocsAdmin';
+import SupportAdmin from '@/pages/admin/SupportAdmin';
 
 // Layout
 import Layout from '@/layouts/Layout';
@@ -83,6 +85,8 @@ function App() {
                 <Route path="requests" element={<RequestsTab />} />
                 <Route path="attacks" element={<AttacksTab />} />
                 <Route path="system" element={<SystemTab />} />
+                <Route path="support" element={<SupportAdmin />} />
+                <Route path="docs" element={<DocsAdmin />} />
                 <Route
                   path="settings"
                   element={
@@ -92,7 +96,6 @@ function App() {
                   }
                 />
               </Route>
-                <Route path="docs" element={<DocsAdmin />} />
 
               {/* User Application Routes - All require authentication via Layout */}
               <Route element={<Layout />}>
@@ -101,6 +104,8 @@ function App() {
                 <Route path="protected-chat" element={<ProtectedChat />} />
                 <Route path="dashboard" element={<Dashboard />} />
                 <Route path="billing" element={<Billing />} />
+                <Route path="notifications" element={<ProductCenter />} />
+                <Route path="support" element={<ProductCenter />} />
                 <Route path="incidents" element={<IncidentViewer />} />
                 <Route path="incidents/:id" element={<IncidentViewer />} />
                 <Route path="debates/:id" element={<DebateTranscriptPage />} />

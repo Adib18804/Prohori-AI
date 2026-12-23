@@ -9,7 +9,7 @@ logger = structlog.get_logger(__name__)
 
 # Pattern to detect secrets (API keys, tokens, etc.)
 SECRET_LIKE_RE = re.compile(
-    r'(sk-[a-zA-Z0-9]{20,}|'  # OpenAI-style keys
+    r'(sk-[a-zA-Z0-9_-]{16,}|'  # OpenAI-style / sk- keys
     r'[a-zA-Z0-9]{32,}|'  # Generic long tokens
     r'Bearer\s+[a-zA-Z0-9\-._~+/]+=*|'  # Bearer tokens
     r'password\s*[:=]\s*[^\s]+)',  # Password assignments

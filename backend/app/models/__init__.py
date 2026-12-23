@@ -23,6 +23,11 @@ from app.models.models import (
     GatewayUsage,
     GatewayAttackFingerprint,
 )
+from app.models.product import (
+    ProductNotification,
+    ProductPreference,
+    SupportTicket,
+)
 
 __all__ = [
     "User",
@@ -44,4 +49,7 @@ __all__ = [
     "GatewayAPIKey",
     "GatewayUsage",
     "GatewayAttackFingerprint",
+    "ProductNotification",
+    "ProductPreference",
+    "SupportTicket",
 ]

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Activity, Database, Zap, AlertCircle, CheckCircle, Clock, DollarSign } from 'lucide-react';
+import { Activity, AlertCircle, CheckCircle, Clock, DollarSign } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
 
@@ -157,8 +157,8 @@ export default function SystemTab() {
           uptime="99.8%"
         />
         <HealthCard
-          service="Groq API"
-          status={healthData?.ai_services === 'available' ? 'healthy' : 'degraded'}
+          service="AI Providers"
+          status={healthData?.ai_services === 'configured' || healthData?.ai_services === 'available' ? 'healthy' : 'degraded'}
           responseTime="285ms"
           uptime="98.5%"
         />

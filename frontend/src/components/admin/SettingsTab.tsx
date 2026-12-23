@@ -10,7 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
 
 export default function SettingsTab() {
-  const { token, user } = useAuth();
+  const { token } = useAuth();
   const [settings, setSettings] = useState<any>({});
   const [editable, setEditable] = useState(false);
   const [loading, setLoading] = useState(false);

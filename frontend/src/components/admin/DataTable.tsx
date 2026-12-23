@@ -22,9 +22,9 @@ export default function DataTable<T extends { id: string }>({
 }: DataTableProps<T>) {
   if (loading) {
     return (
-      <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl overflow-hidden">
-        <div className="p-12 flex justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#7C3AED]"></div>
+      <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+        <div className="flex justify-center p-12">
+          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-teal-700"></div>
         </div>
       </div>
     );
@@ -32,24 +32,24 @@ export default function DataTable<T extends { id: string }>({
 
   if (data.length === 0) {
     return (
-      <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl overflow-hidden">
+      <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
         <div className="p-12 text-center">
-          <p className="text-[#8B8B9E]">{emptyMessage}</p>
+          <p className="text-sm text-slate-500">{emptyMessage}</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl overflow-hidden">
+    <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="border-b border-[#2A2A38]">
+            <tr className="border-b border-stone-200 bg-[#f7f6f2]">
               {columns.map((column) => (
                 <th
                   key={column.key}
-                  className="px-6 py-4 text-left text-xs font-medium text-[#8B8B9E] uppercase tracking-wider"
+                  className="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500"
                   style={{ width: column.width }}
                 >
                   {column.header}
@@ -57,14 +57,14 @@ export default function DataTable<T extends { id: string }>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#2A2A38]">
+          <tbody className="divide-y divide-stone-100">
             {data.map((item) => (
               <tr
                 key={item.id}
-                className="hover:bg-[#1A1A24] transition-colors"
+                className="transition-colors hover:bg-[#fbfaf8]"
               >
                 {columns.map((column) => (
-                  <td key={column.key} className="px-6 py-4 text-sm text-[#E8E8F0]">
+                  <td key={column.key} className="px-6 py-4 text-sm text-slate-800">
                     {column.render(item)}
                   </td>
                 ))}

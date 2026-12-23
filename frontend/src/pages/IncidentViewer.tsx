@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/services/api';
-import { AlertTriangle, Shield, Eye, RefreshCw, Inbox } from 'lucide-react';
+import { Shield, Eye, RefreshCw, Inbox } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';

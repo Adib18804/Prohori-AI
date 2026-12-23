@@ -57,27 +57,38 @@ class AuthService:
         return encoded_jwt
     
     @staticmethod
-    def authenticate_user(db, email: str, password: str) -> Optional[User]:
+    def verify_credentials(db, email: str, password: str) -> Optional[User]:
         """
-        Authenticate user by email and password
+        Verify email and password without filtering out suspended accounts.
         """
         user = db.query(User).filter(User.email == email).first()
-        
+
         if not user:
             logger.warning("Authentication failed: user not found", email=email)
             return None
-        
-        if not user.is_active:
-            logger.warning("Authentication failed: user inactive", email=email)
-            return None
-        
+
         if not AuthService.verify_password(password, user.password_hash):
             logger.warning("Authentication failed: invalid password", email=email)
             return None
-        
+
+        return user
+
+    @staticmethod
+    def authenticate_user(db, email: str, password: str) -> Optional[User]:
+        """
+        Authenticate an active user by email and password
+        """
+        user = AuthService.verify_credentials(db, email, password)
+        if not user:
+            return None
+
+        if not user.is_active:
+            logger.warning("Authentication failed: user inactive", email=email)
+            return None
+
         # Update last login
         user.last_login = datetime.utcnow()
         db.commit()
-        
+
         logger.info("User authenticated successfully", user_id=str(user.id), email=email)
         return user

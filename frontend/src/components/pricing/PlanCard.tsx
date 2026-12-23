@@ -24,13 +24,6 @@ export default function PlanCard({
   features,
   onSelect,
 }: PlanCardProps) {
-  const formatPrice = () => {
-    if (price === 0) return 'Free';
-    if (billing_cycle === 'custom') return 'Custom';
-    const suffix = billing_cycle === 'weekly' ? '/week' : billing_cycle === 'monthly' ? '/mo' : '/year';
-    return `$${price.toFixed(2)}${suffix}`;
-  };
-
   const formatRequests = () => {
     if (monthly_debates >= 999999) return 'Unlimited';
     if (monthly_debates >= 1000000) return `${(monthly_debates / 1000000).toFixed(1)}M`;

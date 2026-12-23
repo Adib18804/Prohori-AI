@@ -45,7 +45,6 @@ export default function HeroAgentDemo() {
   const [activeAgent, setActiveAgent] = useState<string | null>(null);
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [showVerdict, setShowVerdict] = useState(false);
-  const [cycleTime, setCycleTime] = useState(0);
 
   useEffect(() => {
     const CYCLE_DURATION = 8000;
@@ -54,7 +53,6 @@ export default function HeroAgentDemo() {
     const interval = setInterval(() => {
       const elapsed = Date.now() - startTime;
       const currentCycleTime = elapsed % CYCLE_DURATION;
-      setCycleTime(currentCycleTime);
 
       // Reset at start of each cycle
       if (currentCycleTime < 50) {

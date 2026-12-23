@@ -4,52 +4,16 @@ Operations and health check endpoints
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import text
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List
 import structlog
 
 from app.database import get_db
-from app.config import get_settings
 from app.api.deps import get_current_admin
 from app.ml.classifier import get_classifier
 
 logger = structlog.get_logger(__name__)
 router = APIRouter()
-settings = get_settings()
-
-
-class HealthResponse(BaseModel):
-    status: str
-    version: str
-    environment: str
-    database: str
-    ai_services: str
-
-
-@router.get("/health", response_model=HealthResponse)
-async def health_check(db: Session = Depends(get_db)):
-    """
-    Comprehensive health check
-    """
-    # Check database connection
-    try:
-        db.execute(text("SELECT 1"))
-        db_status = "connected"
-    except Exception as e:
-        logger.error("Database health check failed", exc_info=e)
-        db_status = "disconnected"
-    
-    # Check AI services
-    ai_status = "available"  # TODO: Add actual AI service health check
-    
-    return {
-        "status": "healthy" if db_status == "connected" else "degraded",
-        "version": "1.0.0",
-        "environment": settings.environment,
-        "database": db_status,
-        "ai_services": ai_status
-    }
 
 
 @router.get("/settings")

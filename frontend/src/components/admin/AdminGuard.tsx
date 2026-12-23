@@ -8,15 +8,7 @@ interface AdminGuardProps {
 }
 
 export default function AdminGuard({ children, requireSuperAdmin = false }: AdminGuardProps) {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#fbfaf8]">
-        <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-teal-700"></div>
-      </div>
-    );
-  }
+  const { user } = useAuth();
 
   if (!user) {
     return <Navigate to="/login" replace />;

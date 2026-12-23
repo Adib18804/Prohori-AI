@@ -8,6 +8,7 @@ import {
   Shield,
   Server,
   Settings,
+  LifeBuoy,
   LogOut,
   X,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ const navItems = [
   { to: '/admin/requests', icon: Activity, label: 'Requests', end: false },
   { to: '/admin/attacks', icon: Shield, label: 'Attacks', end: false },
   { to: '/admin/system', icon: Server, label: 'System', end: false },
+  { to: '/admin/support', icon: LifeBuoy, label: 'Support inbox', end: false },
   { to: '/admin/settings', icon: Settings, label: 'Settings', end: false },
 ];
 

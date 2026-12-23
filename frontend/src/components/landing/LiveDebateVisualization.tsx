@@ -27,7 +27,7 @@ interface Timeline {
 }
 
 const timeline: Timeline[] = [
-  { time: 500, agentId: 'triage', text: 'Scanning prompt...', status: null, icon: null },
+  { time: 500, agentId: 'triage', text: 'Scanning prompt...', status: undefined, icon: null },
   { time: 1000, agentId: 'triage', text: 'Flagged for a deeper security review', status: 'ANALYZED', icon: CheckCircle },
   {
     time: 2500,
@@ -47,7 +47,6 @@ const timeline: Timeline[] = [
 ];
 
 export default function LiveDebateVisualization() {
-  const [cycleTime, setCycleTime] = useState(0);
   const [messages, setMessages] = useState<Record<string, { text: string; status?: string; icon?: any }>>({});
   const [activeAgent, setActiveAgent] = useState<string | null>(null);
   const [showVerdict, setShowVerdict] = useState(false);
@@ -59,7 +58,6 @@ export default function LiveDebateVisualization() {
     const interval = setInterval(() => {
       const elapsed = Date.now() - startTime;
       const currentTime = elapsed % CYCLE_DURATION;
-      setCycleTime(currentTime);
 
       // Reset at start
       if (currentTime < 50) {

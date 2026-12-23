@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { ShieldCheck, LayoutDashboard, AlertTriangle, Settings, LogOut, MessagesSquare, Menu, X, User } from 'lucide-react';
+import { ShieldCheck, LayoutDashboard, AlertTriangle, Settings, LogOut, MessagesSquare, Menu, X, User, Bell, CreditCard, Code2, LifeBuoy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { WorkspaceNavigationContext } from '@/contexts/WorkspaceNavigationContext';
 import { ProhoriBrand, ProhoriMark } from '@/components/brand/ProhoriBrand';
+import NotificationBell from '@/components/NotificationBell';
 
 export default function Layout() {
   const { isAuthenticated, isAdmin, isSuperAdmin, logout, user } = useAuth();
@@ -24,9 +25,13 @@ export default function Layout() {
 
   const navigation = [
     { name: 'Protected Chat', href: '/chat', icon: MessagesSquare },
+    { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Profile', href: '/profile', icon: User },
     { name: 'Settings', href: '/settings', icon: Settings },
-    { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, adminOnly: true },
+    { name: 'Notifications', href: '/notifications', icon: Bell },
+    { name: 'Usage & billing', href: '/billing', icon: CreditCard },
+    { name: 'Developer portal', href: '/developers', icon: Code2 },
+    { name: 'Support center', href: '/support', icon: LifeBuoy },
     { name: 'Incidents', href: '/incidents', icon: AlertTriangle, adminOnly: true },
     { name: 'Admin Panel', href: '/admin', icon: ShieldCheck, superAdminOnly: true },
   ];
@@ -87,8 +92,9 @@ export default function Layout() {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="z-30 flex h-14 shrink-0 items-center justify-between border-b border-stone-200 bg-[#f3f2ee] px-3 md:hidden">
         <Link to="/chat" aria-label="Prohori AI home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriBrand size="sm" /></Link>
-        <button type="button" onClick={() => setMenuOpen(true)} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-white" aria-label="Open profile and navigation"><Menu className="h-5 w-5" /></button>
+        <div className="flex items-center gap-1"><NotificationBell /><button type="button" onClick={() => setMenuOpen(true)} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-white" aria-label="Open profile and navigation"><Menu className="h-5 w-5" /></button></div>
       </header>
+      <div className="hidden justify-end border-b border-stone-200 bg-[#f3f2ee] px-4 py-1 md:flex"><NotificationBell /></div>
       <main className={`relative min-h-0 min-w-0 flex-1 ${isChatRoute ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'}`}><WorkspaceNavigationContext.Provider value={() => setMenuOpen(true)}><Outlet /></WorkspaceNavigationContext.Provider></main>
     </div>
   </div>;

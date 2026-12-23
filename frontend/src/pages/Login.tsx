@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth, AccountSuspendedError } from "@/contexts/AuthContext";
+import AccountStatusScreen, { type SuspensionInfo } from "@/components/AccountStatusScreen";
 import { Eye, Code2, Zap, Lock, KeyRound } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
@@ -37,6 +38,7 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [suspended, setSuspended] = useState<SuspensionInfo | null>(null);
   const notice = (location.state as { notice?: string } | null)?.notice;
   const [loading, setLoading] = useState(false);
   const [showPasswordHelp, setShowPasswordHelp] = useState(false);
@@ -45,6 +47,7 @@ export default function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setSuspended(null);
     setLoading(true);
     try {
       const user = isLogin
@@ -63,11 +66,19 @@ export default function Login() {
           : "/dashboard";
       navigate(redirectTo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      if (err instanceof AccountSuspendedError) {
+        setSuspended(err.suspension);
+      } else {
+        setError(err instanceof Error ? err.message : "Authentication failed");
+      }
     } finally {
       setLoading(false);
     }
   };
+
+  if (suspended) {
+    return <AccountStatusScreen info={suspended} onBack={() => setSuspended(null)} />;
+  }
 
   return (
     <div className="flex min-h-[100dvh] overflow-x-hidden bg-background">

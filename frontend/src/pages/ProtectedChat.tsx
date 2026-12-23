@@ -143,13 +143,14 @@ export default function ProtectedChat() {
         },
       ]);
 
-      if (response.assistant_response) {
+      const assistantReply = response.assistant_response;
+      if (assistantReply) {
         setMessages((prev) => [
           ...prev,
           {
             id: (Date.now() + 2).toString(),
             role: 'assistant',
-            content: response.assistant_response,
+            content: assistantReply,
             timestamp: new Date(),
           },
         ]);

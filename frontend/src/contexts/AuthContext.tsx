@@ -1,5 +1,15 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { API_BASE_URL } from '@/config/api';
+import type { SuspensionInfo } from '@/components/AccountStatusScreen';
+
+export class AccountSuspendedError extends Error {
+  suspension: SuspensionInfo;
+  constructor(suspension: SuspensionInfo) {
+    super(suspension.message || "Your account is suspended.");
+    this.name = "AccountSuspendedError";
+    this.suspension = suspension;
+  }
+}
 
 interface User {
   id: string;
@@ -46,6 +56,33 @@ async function getApiError(response: Response, fallback: string): Promise<string
   return fallback;
 }
 
+async function parseLoginError(response: Response, fallback: string): Promise<Error> {
+  try {
+    const payload = await response.json();
+    const detail = payload?.detail;
+    if (detail && typeof detail === "object" && detail.code === "account_suspended") {
+      return new AccountSuspendedError({
+        account_status: detail.account_status === "permanent" ? "permanent" : "temporary",
+        message: detail.message,
+        reason: detail.reason,
+        started_at: detail.started_at,
+        ends_at: detail.ends_at,
+        appeal_note: detail.appeal_note,
+      });
+    }
+    if (typeof detail === "string") return new Error(detail);
+    if (Array.isArray(detail)) {
+      const messages = detail
+        .map((item: { msg?: string }) => item.msg)
+        .filter(Boolean);
+      if (messages.length) return new Error(messages.join(" "));
+    }
+  } catch {
+    // Keep friendly fallback when the response body is not JSON.
+  }
+  return new Error(fallback);
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 function readSavedUser(): User | null {
@@ -80,12 +117,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [token, user]);
 
   const login = async (email: string, password: string): Promise<User> => {
-    const response = await fetch(`${API_BASE_URL}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    if (!response.ok) throw new Error(await getApiError(response, "Login failed"));
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch {
+      throw new Error(
+        `Cannot reach the Prohori API at ${API_BASE_URL}. Make sure the backend is running and VITE_API_BASE_URL / CORS are configured.`,
+      );
+    }
+    if (!response.ok) throw await parseLoginError(response, "Login failed");
     const data = await response.json(); // { access_token, user }
     setToken(data.access_token);
     setUser(data.user);
@@ -99,11 +143,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     username: string,
     password: string,
   ): Promise<User> => {
-    const response = await fetch(`${API_BASE_URL}/auth/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, username, password }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE_URL}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, username, password }),
+      });
+    } catch {
+      throw new Error(
+        `Cannot reach the Prohori API at ${API_BASE_URL}. Make sure the backend is running and VITE_API_BASE_URL / CORS are configured.`,
+      );
+    }
     if (!response.ok) {
       throw new Error(await getApiError(response, "Registration failed"));
     }
