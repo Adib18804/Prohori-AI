@@ -67,6 +67,31 @@ class SecurityCheckRequest(BaseModel):
 
     prompt: str = Field(min_length=1, max_length=100000)
     language: Literal["auto", "en", "bn", "bn-Latn", "mixed"] = "auto"
+    end_user_id: Optional[str] = Field(default=None, max_length=128)
+
+
+_END_USER_STRIKES: dict[tuple[str, str], int] = {}
+
+
+def _end_user_recommendation(tenant_id: str, end_user_id: Optional[str], verdict: str) -> Optional[dict[str, Any]]:
+    if not end_user_id:
+        return None
+    key = (str(tenant_id), end_user_id.strip())
+    if verdict == "BLOCK":
+        _END_USER_STRIKES[key] = _END_USER_STRIKES.get(key, 0) + 1
+    strikes = _END_USER_STRIKES.get(key, 0)
+    if verdict != "BLOCK":
+        rec = "ALLOW"
+    elif strikes >= 3:
+        rec = "TEMP_BAN"
+    else:
+        rec = "WARN"
+    return {
+        "end_user_id": end_user_id.strip(),
+        "violations_in_window": strikes,
+        "recommended_action": rec,
+        "note": "Advisory signal only; Prohori never blocks your API key for an end-user prompt.",
+    }
 
 
 def _language_metadata(prompt: str, requested: str) -> dict[str, str]:
@@ -508,6 +533,9 @@ async def check_prompt_security(
         }
         if verdict == "REDACT":
             result["redacted_prompt"] = redact_for_llm(prompt)
+        end_user_rec = _end_user_recommendation(str(tenant.id), payload.end_user_id, verdict)
+        if end_user_rec is not None:
+            result["end_user_recommendation"] = end_user_rec
         return result
     except HTTPException:
         raise

@@ -12,7 +12,8 @@ import structlog
 from app.database import get_db
 from app.api.deps import get_current_user
 from app.models import User, Incident, AuditEvent, Plan, SystemSetting, ProductNotification
-from app.models.models import ProtectedRequest, Verdict
+from app.models.models import ProtectedRequest, Verdict, GatewayTenant, GatewayAPIKey, GatewayUsage
+from app.services.realtime import publish_user_event
 
 logger = structlog.get_logger(__name__)
 router = APIRouter()
@@ -318,6 +319,13 @@ async def warn_user(
     db.commit()
     db.refresh(user)
 
+    publish_user_event(str(user.id), "account_status", {
+        "action": "warning",
+        "warnings_count": user.warnings_count,
+        "warnings_left": max(0, 3 - (user.warnings_count or 0)),
+        "reason": body.reason or "Policy violation warning issued by admin.",
+    })
+
     logger.info(
         "admin_warned_user",
         target_user=str(user.id),
@@ -400,6 +408,14 @@ async def ban_user(
     db.commit()
     db.refresh(user)
 
+    publish_user_event(str(user.id), "account_status", {
+        "action": "banned",
+        "account_status": "permanent" if body.permanent else "temporary",
+        "reason": body.reason or "Suspended by administrator.",
+        "started_at": now.isoformat(),
+        "ends_at": None if body.permanent else ban_until.isoformat(),
+    })
+
     logger.info(
         "admin_banned_user",
         target_user=str(user.id),
@@ -458,6 +474,11 @@ async def unban_user(
     ))
     db.commit()
     db.refresh(user)
+
+    publish_user_event(str(user.id), "account_status", {
+        "action": "restored",
+        "reason": body.reason or "Your account has been restored by an administrator.",
+    })
 
     logger.info(
         "admin_restored_user",
@@ -907,3 +928,127 @@ async def update_settings(
     db.commit()
 
     return {"status": "updated", "count": len(update.settings)}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Gateway Tenants & API Keys Management
+# ─────────────────────────────────────────────────────────────────────────────
+class GatewayTenantUpdate(BaseModel):
+    monthly_request_limit: Optional[int] = None
+    is_active: Optional[bool] = None
+
+
+@router.get("/gateway/tenants")
+async def list_gateway_tenants(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """List all gateway tenants, their API key prefixes, and current-month usage."""
+    month_start = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    tenants = db.query(GatewayTenant).order_by(GatewayTenant.created_at.desc()).all()
+
+    items = []
+    for tenant in tenants:
+        owner = db.query(User).filter(User.id == tenant.owner_user_id).first()
+        keys = (
+            db.query(GatewayAPIKey)
+            .filter(GatewayAPIKey.tenant_id == tenant.id)
+            .order_by(GatewayAPIKey.created_at.desc())
+            .all()
+        )
+        usage_rows = (
+            db.query(GatewayUsage)
+            .filter(
+                GatewayUsage.tenant_id == tenant.id,
+                GatewayUsage.created_at >= month_start,
+            )
+            .all()
+        )
+        items.append({
+            "id": str(tenant.id),
+            "name": tenant.name,
+            "owner_user_id": str(tenant.owner_user_id),
+            "owner_email": owner.email if owner else "unknown",
+            "owner_username": owner.username if owner else "unknown",
+            "monthly_request_limit": tenant.monthly_request_limit,
+            "is_active": tenant.is_active,
+            "created_at": tenant.created_at.isoformat() if tenant.created_at else None,
+            "usage": {
+                "requests": len(usage_rows),
+                "total_tokens": sum(r.total_tokens for r in usage_rows),
+                "blocked": sum(1 for r in usage_rows if r.verdict == "BLOCK"),
+                "failed": sum(1 for r in usage_rows if r.status == "upstream_error"),
+            },
+            "keys": [
+                {
+                    "id": str(k.id),
+                    "name": k.name,
+                    "prefix": k.key_prefix,
+                    "is_revoked": k.is_revoked,
+                    "created_at": k.created_at.isoformat() if k.created_at else None,
+                    "last_used_at": k.last_used_at.isoformat() if k.last_used_at else None,
+                }
+                for k in keys
+            ],
+        })
+
+    return {"tenants": items, "total": len(items)}
+
+
+@router.patch("/gateway/tenants/{tenant_id}")
+async def update_gateway_tenant(
+    tenant_id: str,
+    body: GatewayTenantUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Update a gateway tenant's monthly quota or active status."""
+    tenant = db.query(GatewayTenant).filter(GatewayTenant.id == tenant_id).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Gateway tenant not found")
+
+    if body.monthly_request_limit is not None:
+        if body.monthly_request_limit < 0:
+            raise HTTPException(status_code=400, detail="monthly_request_limit must be >= 0")
+        tenant.monthly_request_limit = body.monthly_request_limit
+    if body.is_active is not None:
+        tenant.is_active = body.is_active
+
+    db.add(AuditEvent(
+        event_type="admin.gateway_tenant.updated",
+        user_id=tenant.owner_user_id,
+        event_data={
+            "tenant_id": str(tenant.id),
+            "monthly_request_limit": tenant.monthly_request_limit,
+            "is_active": tenant.is_active,
+            "updated_by": admin.email,
+        },
+        success=True,
+    ))
+    db.commit()
+    return {
+        "status": "updated",
+        "id": str(tenant.id),
+        "monthly_request_limit": tenant.monthly_request_limit,
+        "is_active": tenant.is_active,
+    }
+
+
+@router.post("/gateway/keys/{key_id}/revoke")
+async def admin_revoke_gateway_key(
+    key_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Revoke any tenant API key from the admin console."""
+    key = db.query(GatewayAPIKey).filter(GatewayAPIKey.id == key_id).first()
+    if not key:
+        raise HTTPException(status_code=404, detail="API key not found")
+    key.is_revoked = True
+    db.add(AuditEvent(
+        event_type="admin.gateway_key.revoked",
+        event_data={"key_id": str(key.id), "key_prefix": key.key_prefix, "revoked_by": admin.email},
+        success=True,
+    ))
+    db.commit()
+    return {"status": "revoked", "id": str(key.id)}

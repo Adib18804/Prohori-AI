@@ -13,6 +13,7 @@ export interface SuspensionInfo {
 interface AccountStatusScreenProps {
   info: SuspensionInfo;
   onBack: () => void;
+  onAppeal?: () => void;
 }
 
 function formatDate(value?: string | null): string {
@@ -28,7 +29,7 @@ function formatDate(value?: string | null): string {
   });
 }
 
-export default function AccountStatusScreen({ info, onBack }: AccountStatusScreenProps) {
+export default function AccountStatusScreen({ info, onBack, onAppeal }: AccountStatusScreenProps) {
   const isPermanent = info.account_status === 'permanent';
 
   return (
@@ -119,14 +120,26 @@ export default function AccountStatusScreen({ info, onBack }: AccountStatusScree
           </div>
         </dl>
 
-        <button
-          type="button"
-          onClick={onBack}
-          className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to sign in
-        </button>
+        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+          {onAppeal && (
+            <button
+              type="button"
+              onClick={onAppeal}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-teal-300 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-900 transition hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+            >
+              <LifeBuoy className="h-4 w-4" />
+              Appeal via Support
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to sign in
+          </button>
+        </div>
       </section>
     </main>
   );

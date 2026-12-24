@@ -47,6 +47,7 @@ class ProtectResponse(BaseModel):
     assistant_response: Optional[str] = None
     debate_id: Optional[str] = None
     redacted_prompt: Optional[str] = None
+    trust_status: Optional[Dict[str, Any]] = None
 
 
 @router.post("/protect", response_model=ProtectResponse)
@@ -309,7 +310,8 @@ async def protect_prompt(
                 processing_time_ms=analysis["processing_time_ms"],
                 assistant_response=None,
                 debate_id=debate_id,
-                redacted_prompt=None
+                redacted_prompt=None,
+                trust_status=trust_check,
             )
         
         # Create audit event

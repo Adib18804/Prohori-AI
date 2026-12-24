@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Menu, X, ArrowRight } from 'lucide-react';
 import { ProhoriBrand } from '@/components/brand/ProhoriBrand';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function Navbar() {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -84,21 +86,43 @@ export default function Navbar() {
 
             {/* Desktop CTAs */}
             <div className="hidden lg:flex items-center gap-3">
-              <button
-                onClick={() => navigate('/login')}
-                className="px-5 py-2.5 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-base rounded-lg transition-all hover:border-violet/50 focus-ring-premium"
-              >
-                Sign In
-              </button>
-              <motion.button
-                onClick={() => navigate('/login')}
-                className="px-5 py-2.5 text-sm font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta shadow-glow-sm hover:shadow-glow focus-ring-premium flex items-center gap-2"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                Get Started
-                <ArrowRight className="w-4 h-4" />
-              </motion.button>
+              {isAuthenticated ? (
+                <>
+                  <button
+                    onClick={() => navigate('/billing')}
+                    className="px-5 py-2.5 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-base rounded-lg transition-all hover:border-violet/50 focus-ring-premium"
+                  >
+                    Billing
+                  </button>
+                  <motion.button
+                    onClick={() => navigate('/chat')}
+                    className="px-5 py-2.5 text-sm font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta shadow-glow-sm hover:shadow-glow focus-ring-premium flex items-center gap-2"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    Back to Workspace
+                    <ArrowRight className="w-4 h-4" />
+                  </motion.button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => navigate('/login')}
+                    className="px-5 py-2.5 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-base rounded-lg transition-all hover:border-violet/50 focus-ring-premium"
+                  >
+                    Sign In
+                  </button>
+                  <motion.button
+                    onClick={() => navigate('/login')}
+                    className="px-5 py-2.5 text-sm font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta shadow-glow-sm hover:shadow-glow focus-ring-premium flex items-center gap-2"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    Get Started
+                    <ArrowRight className="w-4 h-4" />
+                  </motion.button>
+                </>
+              )}
             </div>
 
             {/* Mobile Menu Button */}
@@ -134,25 +158,51 @@ export default function Navbar() {
               ))}
             </div>
             <div className="mt-6 space-y-3">
-              <button
-                onClick={() => {
-                  navigate('/login');
-                  setMobileMenuOpen(false);
-                }}
-                className="w-full px-5 py-3 text-base font-medium text-text-secondary border border-border-base rounded-lg hover:border-violet/50 transition-all"
-              >
-                Sign In
-              </button>
-              <button
-                onClick={() => {
-                  navigate('/login');
-                  setMobileMenuOpen(false);
-                }}
-                className="w-full px-5 py-3 text-base font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta flex items-center justify-center gap-2"
-              >
-                Get Started
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              {isAuthenticated ? (
+                <>
+                  <button
+                    onClick={() => {
+                      navigate('/billing');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full px-5 py-3 text-base font-medium text-text-secondary border border-border-base rounded-lg hover:border-violet/50 transition-all"
+                  >
+                    Billing
+                  </button>
+                  <button
+                    onClick={() => {
+                      navigate('/chat');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full px-5 py-3 text-base font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta flex items-center justify-center gap-2"
+                  >
+                    Back to Workspace
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => {
+                      navigate('/login');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full px-5 py-3 text-base font-medium text-text-secondary border border-border-base rounded-lg hover:border-violet/50 transition-all"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    onClick={() => {
+                      navigate('/login');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full px-5 py-3 text-base font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta flex items-center justify-center gap-2"
+                  >
+                    Get Started
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </>
+              )}
             </div>
           </motion.div>
         )}

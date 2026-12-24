@@ -115,35 +115,17 @@ class SecurityOrchestrator:
             )
             result["debate_triggered"] = True
             
-            # Step 2 & 3: Parallel execution
-            # - RAG attack pattern retrieval
-            # - Prosecutor argument
-            rag_task = None
+            # Step 2: RAG attack pattern retrieval (before Prosecutor so it can cite matches)
+            rag_matches = []
             if enable_rag and self.attack_memory:
-                rag_task = self.attack_memory.find_similar_attacks(prompt, top_k=5)
-            
-            prosecutor_task = self.prosecutor_agent.analyze(
+                rag_matches = await self.attack_memory.find_similar_attacks(prompt, top_k=5)
+
+            # Step 3: Prosecutor argument (grounded with RAG matches)
+            prosecutor_argument = await self.prosecutor_agent.analyze(
                 prompt=prompt,
                 triage_result=triage_result,
-                rag_matches=[]  # Will be updated after RAG completes
+                rag_matches=rag_matches
             )
-            
-            # Wait for both in parallel
-            if rag_task:
-                rag_matches, prosecutor_argument = await asyncio.gather(
-                    rag_task,
-                    prosecutor_task
-                )
-            else:
-                rag_matches = []
-                prosecutor_argument = await prosecutor_task
-            
-            # Update prosecutor with RAG context if available
-            if rag_matches:
-                prosecutor_argument["rag_context"] = {
-                    "matches_found": len(rag_matches),
-                    "top_matches": rag_matches[:3]
-                }
             
             # Step 4: Defender (needs prosecutor's argument)
             defender_argument = await self.defender_agent.analyze(

@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, List
 from sqlalchemy.orm import Session
 from app.models.models import User, ViolationLog
+from app.models.product import ProductNotification
+from app.services.realtime import publish_user_event
 import logging
 
 
@@ -41,6 +43,15 @@ def _hours_since(dt: datetime) -> float:
     return (_utc_now() - aware_dt).total_seconds() / 3600.0
 
 
+def _format_attack_labels(attack_types: List[str]) -> str:
+    cleaned = [
+        str(t).replace("_", " ").title()
+        for t in (attack_types or [])
+        if t and str(t).lower() not in ("benign", "system_error")
+    ]
+    return ", ".join(dict.fromkeys(cleaned)) if cleaned else "Security Policy Violation"
+
+
 # ─── Public API ───────────────────────────────────────────────────────────────
 
 async def check_user_trust(
@@ -69,6 +80,7 @@ async def check_user_trust(
         return {"allowed": True, "action": "ok"}
 
     now = _utc_now()
+    attack_label = _format_attack_labels(attack_types)
 
     # ── 1. Is the user already banned? ────────────────────────────────────────
     if user.banned_until:
@@ -79,8 +91,9 @@ async def check_user_trust(
             return {
                 "allowed": False,
                 "action": "banned",
-                "banned_until": banned_until_aware,
-                "reason": user.ban_reason or "Multiple security violations",
+                "account_status": "permanent" if banned_until_aware.year >= 9999 else "temporary",
+                "banned_until": banned_until_aware.isoformat(),
+                "reason": user.ban_reason or f"Suspended for {attack_label}",
                 "hours_left": round(hours_left, 1),
             }
 
@@ -117,11 +130,28 @@ async def check_user_trust(
         ban_until = now + timedelta(hours=24)
         user.banned_until = ban_until
         user.ban_reason = (
-            f"Automatic ban: {WARNING_LIMIT} security violations within 24 hours"
+            f"Temporary 24-hour ban: repeated {attack_label} "
+            f"({WARNING_LIMIT} violations within 24 hours)."
         )
         violation.banned = True
 
+        db.add(ProductNotification(
+            user_id=user.id,
+            title="Account temporarily suspended (24h)",
+            body=user.ban_reason,
+            kind="temporary",
+            ends_at=ban_until.isoformat(),
+        ))
         db.commit()
+
+        publish_user_event(str(user.id), "account_status", {
+            "action": "banned",
+            "account_status": "temporary",
+            "reason": user.ban_reason,
+            "started_at": now.isoformat(),
+            "ends_at": ban_until.isoformat(),
+            "attack_types": attack_types,
+        })
 
         logger.warning(
             "User %s auto-banned until %s (%d warnings)",
@@ -133,14 +163,33 @@ async def check_user_trust(
         return {
             "allowed": False,
             "action": "banned",
-            "banned_until": ban_until,
+            "account_status": "temporary",
+            "banned_until": ban_until.isoformat(),
             "reason": user.ban_reason,
             "hours_left": 24.0,
         }
 
+    warnings_left = WARNING_LIMIT - user.warnings_count
+    warn_reason = (
+        f"Warning {user.warnings_count}/{WARNING_LIMIT}: {attack_label} detected. "
+        f"{warnings_left} warning(s) remaining before a 24-hour temporary suspension."
+    )
+    db.add(ProductNotification(
+        user_id=user.id,
+        title=f"Security warning #{user.warnings_count} ({attack_label})",
+        body=warn_reason,
+        kind="warning",
+    ))
     db.commit()
 
-    warnings_left = WARNING_LIMIT - user.warnings_count
+    publish_user_event(str(user.id), "account_status", {
+        "action": "warning",
+        "warnings_count": user.warnings_count,
+        "warnings_left": warnings_left,
+        "reason": warn_reason,
+        "attack_types": attack_types,
+    })
+
     logger.info(
         "User %s received warning %d/%d",
         user_id,
@@ -154,6 +203,7 @@ async def check_user_trust(
         "warnings_count": user.warnings_count,
         "warnings_left": warnings_left,
         "warning_window_hours": 24,
+        "reason": warn_reason,
     }
 
 

@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { WorkspaceNavigationContext } from '@/contexts/WorkspaceNavigationContext';
 import { ProhoriBrand, ProhoriMark } from '@/components/brand/ProhoriBrand';
 import NotificationBell from '@/components/NotificationBell';
+import RealtimeAccountMonitor from '@/components/RealtimeAccountMonitor';
 
 export default function Layout() {
   const { isAuthenticated, isAdmin, isSuperAdmin, logout, user } = useAuth();
@@ -23,6 +24,8 @@ export default function Layout() {
 
   if (!isAuthenticated) return <Navigate to="/login" />;
 
+  const canViewDeveloperPortal = isAdmin || isSuperAdmin || user?.role === 'developer';
+
   const navigation = [
     { name: 'Protected Chat', href: '/chat', icon: MessagesSquare },
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -30,7 +33,7 @@ export default function Layout() {
     { name: 'Settings', href: '/settings', icon: Settings },
     { name: 'Notifications', href: '/notifications', icon: Bell },
     { name: 'Usage & billing', href: '/billing', icon: CreditCard },
-    { name: 'Developer portal', href: '/developers', icon: Code2 },
+    { name: 'Developer portal', href: '/developers', icon: Code2, developerOnly: true },
     { name: 'Support center', href: '/support', icon: LifeBuoy },
     { name: 'Incidents', href: '/incidents', icon: AlertTriangle, adminOnly: true },
     { name: 'Admin Panel', href: '/admin', icon: ShieldCheck, superAdminOnly: true },
@@ -50,6 +53,7 @@ export default function Layout() {
       <div className="px-5 pb-2 pt-6 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Workspace</div>
       <nav aria-label="Main navigation" className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
         {navigation.map((item) => {
+          if (item.developerOnly && !canViewDeveloperPortal) return null;
           if (item.adminOnly && !isAdmin) return null;
           if (item.superAdminOnly && !isSuperAdmin) return null;
           const Icon = item.icon;
@@ -73,6 +77,7 @@ export default function Layout() {
   );
 
   return <div className="flex h-[100dvh] min-h-0 overflow-hidden bg-[#fbfaf8]">
+    <RealtimeAccountMonitor />
     {/* Narrow profile rail keeps the workspace focused; the profile opens all navigation. */}
     <aside className={`${isChatRoute ? 'hidden' : 'hidden md:flex'} h-full w-[4.5rem] shrink-0 flex-col items-center border-r border-stone-200 bg-[#f3f2ee] py-4`}>
       <Link to="/chat" aria-label="Prohori AI home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriMark size="md" /></Link>

@@ -5,7 +5,7 @@ import { API_BASE_URL } from '@/config/api';
 type Ticket = { id: string; subject: string; message: string; status: string; reply?: string; created_at: string };
 
 export default function SupportAdmin() {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [reply, setReply] = useState('');
@@ -17,6 +17,11 @@ export default function SupportAdmin() {
     setBusy(true); setStatus('');
     try {
       const response = await fetch(`${API_BASE_URL}/product/admin/announcements`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ title, body }) });
+      if (response.status === 401) {
+        logout();
+        setStatus('Session expired. Please sign in again.');
+        return;
+      }
       if (!response.ok) throw new Error();
       setTitle(''); setBody(''); setStatus('Announcement published.');
     } catch { setStatus('Could not publish announcement.'); }
@@ -25,6 +30,11 @@ export default function SupportAdmin() {
   const load = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/product/admin/support/tickets`, { headers: { Authorization: `Bearer ${token}` } });
+      if (response.status === 401) {
+        logout();
+        setStatus('Session expired. Please sign in again.');
+        return;
+      }
       if (!response.ok) throw new Error();
       setTickets(await response.json());
     } catch { setStatus('Could not load support tickets.'); }
@@ -34,6 +44,11 @@ export default function SupportAdmin() {
     setBusy(true); setStatus('');
     try {
       const response = await fetch(`${API_BASE_URL}/product/admin/support/tickets/${id}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ reply, status: 'resolved' }) });
+      if (response.status === 401) {
+        logout();
+        setStatus('Session expired. Please sign in again.');
+        return;
+      }
       if (!response.ok) throw new Error();
       setSelected(null); setReply(''); setStatus('Reply sent.'); await load();
     } catch { setStatus('Could not send reply.'); }

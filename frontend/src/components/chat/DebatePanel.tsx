@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Shield, CheckCircle, XCircle, Scale, Loader2, CircleDot, Fingerprint, FileSearch, Activity } from 'lucide-react';
+import { Shield, CheckCircle, XCircle, Scale, Loader2, CircleDot, Fingerprint, FileSearch, Activity, ExternalLink } from 'lucide-react';
 
 interface DebatePanelProps {
   /**
@@ -15,6 +16,10 @@ interface DebatePanelProps {
   reason?: string;
   /** Confidence score between 0 and 1. */
   confidence?: number;
+  /** Optional debate ID to link to the full 4-agent transcript. */
+  debateId?: string;
+  /** Detected attack types if any. */
+  attackTypes?: string[];
 }
 
 /**
@@ -32,6 +37,8 @@ export default function DebatePanel({
   riskLevel,
   reason,
   confidence,
+  debateId,
+  attackTypes,
 }: DebatePanelProps) {
   // Control step‑by‑step messages during the loading animation.
   const steps = [
@@ -115,6 +122,23 @@ export default function DebatePanel({
                 <p className="text-sm leading-6 text-slate-600">
                   {reason}
                 </p>
+              )}
+              {attackTypes && attackTypes.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {attackTypes.map((type) => (
+                    <span key={type} className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800 border border-rose-200">
+                      {type.replace(/_/g, ' ')}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {debateId && (
+                <Link
+                  to={`/debates/${debateId}`}
+                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-4"
+                >
+                  View full 4-agent transcript <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
               )}
             </div>
           )}

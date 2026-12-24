@@ -11,7 +11,7 @@ import structlog
 from app.database import get_db
 from app.models import AuditEvent, User
 from app.models.product import ProductNotification
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user_allow_suspended
 from app.services.auth_service import AuthService
 
 logger = structlog.get_logger(__name__)
@@ -44,7 +44,7 @@ class UserResponse(BaseModel):
 
 
 @router.get("/me")
-async def get_me(current_user: User = Depends(get_current_user)):
+async def get_me(current_user: User = Depends(get_current_user_allow_suspended)):
     """Return the authenticated user's profile and moderation status."""
     return {
         "user": {

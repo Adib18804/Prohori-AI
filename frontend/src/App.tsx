@@ -37,6 +37,7 @@ import SystemTab from '@/pages/admin/SystemTab';
 import SettingsTab from '@/pages/admin/SettingsTab';
 import DocsAdmin from '@/pages/admin/DocsAdmin';
 import SupportAdmin from '@/pages/admin/SupportAdmin';
+import ApiKeysTab from '@/pages/admin/ApiKeysTab';
 
 // Layout
 import Layout from '@/layouts/Layout';
@@ -85,6 +86,7 @@ function App() {
                 <Route path="requests" element={<RequestsTab />} />
                 <Route path="attacks" element={<AttacksTab />} />
                 <Route path="system" element={<SystemTab />} />
+                <Route path="api-keys" element={<ApiKeysTab />} />
                 <Route path="support" element={<SupportAdmin />} />
                 <Route path="docs" element={<DocsAdmin />} />
                 <Route

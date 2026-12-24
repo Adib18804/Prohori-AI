@@ -3,6 +3,8 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Code2, KeyRound, ShieldCheck } from 'lucide-react';
 import Navbar from '@/components/landing/Navbar';
 import { API_ORIGIN } from '@/config/api';
+import DeveloperKeyManager from '@/components/developers/DeveloperKeyManager';
+import { useAuth } from '@/contexts/AuthContext';
 
 const requestExample = `const PROHORI_API_BASE_URL = '${API_ORIGIN}';
 const response = await fetch(PROHORI_API_BASE_URL + '/v1/security/check', {
@@ -38,13 +40,14 @@ const shellExample = `curl -X POST ${API_ORIGIN}/v1/security/check \\
 export default function Developers() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
+  const { isAuthenticated } = useAuth();
 
   return (
     <div className="min-h-screen bg-[#f3f4fb] text-slate-900">
       <Navbar />
       <motion.main initial={reduceMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.42 }} className="mx-auto max-w-6xl px-4 pb-20 pt-28 sm:px-6 lg:px-8">
-        <button onClick={() => navigate('/')} className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-indigo-700 hover:text-indigo-900">
-          <ArrowLeft className="h-4 w-4" /> Back to Prohori
+        <button onClick={() => navigate(isAuthenticated ? '/chat' : '/')} className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-indigo-700 hover:text-indigo-900">
+          <ArrowLeft className="h-4 w-4" /> {isAuthenticated ? 'Back to Chat' : 'Back to Prohori'}
         </button>
 
         <div className="max-w-3xl rounded-[1.75rem] border border-indigo-100 bg-white/80 p-6 shadow-sm sm:p-9">
@@ -60,7 +63,7 @@ export default function Developers() {
 
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {[
-            { icon: KeyRound, title: '1. Create a key', text: 'Sign in, create a tenant key at POST /api/v1/gateway/keys, and store it as a backend environment secret.' },
+            { icon: KeyRound, title: '1. Create a key', text: 'Sign in, create a tenant key below or via POST /api/v1/gateway/keys, and store it as a backend environment secret.' },
             { icon: ShieldCheck, title: '2. Check the prompt', text: 'Call POST /v1/security/check from your server before sending the prompt to your own LLM.' },
             { icon: ArrowRight, title: '3. Follow the verdict', text: 'Only ALLOW proceeds to your model. For BLOCK, do not forward the prompt. For REDACT, follow your policy; for errors, fail closed.' },
           ].map(({ icon: Icon, title, text }) => (
@@ -78,6 +81,8 @@ export default function Developers() {
             </motion.section>
           ))}
         </div>
+
+        <DeveloperKeyManager />
 
         <motion.section initial={reduceMotion ? false : { opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: reduceMotion ? 0 : 0.35 }} className="mt-8 rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm sm:p-7">
           <h2 className="text-xl font-bold">Test with curl</h2>
@@ -105,9 +110,20 @@ export default function Developers() {
           <button onClick={() => window.open(`${API_ORIGIN}/docs`, '_blank', 'noopener,noreferrer')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700">
             Open API docs <ArrowRight className="h-4 w-4" />
           </button>
-          <button onClick={() => navigate('/chat')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50">
-            Try the chat demo
-          </button>
+          {isAuthenticated ? (
+            <>
+              <button onClick={() => navigate('/billing')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50">
+                Manage Plan / Billing
+              </button>
+              <button onClick={() => navigate('/chat')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50">
+                Back to Chat
+              </button>
+            </>
+          ) : (
+            <button onClick={() => navigate('/chat')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50">
+              Try the chat demo
+            </button>
+          )}
         </div>
       </motion.main>
       <footer className="border-t border-indigo-100 bg-white/80">

@@ -13,15 +13,12 @@ import {
   X,
   CheckCircle,
   XCircle,
+  KeyRound,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
 
-// ─── Config ───────────────────────────────────────────────────────────────────
-
 const API_BASE = API_BASE_URL;
-
-// ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Alert {
   id: string;
@@ -49,33 +46,22 @@ interface QuickBanModalState {
   alert: Alert | null;
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function severityColor(level: string) {
+function severityStyle(level: string) {
   switch (level) {
     case 'CRITICAL':
       return {
-        bg: 'bg-[#7F1D1D]',
-        border: 'border-[#EF4444]/50',
-        badge: 'bg-[#EF4444]/20 text-[#EF4444]',
-        dot: 'bg-[#EF4444]',
-        glow: 'shadow-[0_0_12px_rgba(239,68,68,0.25)]',
+        badge: 'bg-rose-50 text-rose-800 border-rose-200',
+        dot: 'bg-rose-500',
       };
     case 'HIGH':
       return {
-        bg: 'bg-[#431407]',
-        border: 'border-[#F97316]/50',
-        badge: 'bg-[#F97316]/20 text-[#F97316]',
-        dot: 'bg-[#F97316]',
-        glow: 'shadow-[0_0_12px_rgba(249,115,22,0.2)]',
+        badge: 'bg-amber-50 text-amber-800 border-amber-200',
+        dot: 'bg-amber-500',
       };
     default:
       return {
-        bg: 'bg-[#1A1A24]',
-        border: 'border-[#2A2A38]',
-        badge: 'bg-[#8B8B9E]/20 text-[#8B8B9E]',
-        dot: 'bg-[#8B8B9E]',
-        glow: '',
+        badge: 'bg-stone-100 text-slate-700 border-stone-200',
+        dot: 'bg-slate-400',
       };
   }
 }
@@ -94,45 +80,41 @@ function formatRelativeTime(ts: string | null): string {
 
 function formatAttackType(raw: string): string {
   if (!raw) return 'Unknown';
-  return raw
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return raw.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
-
-// ─── Toast ────────────────────────────────────────────────────────────────────
 
 function ToastList({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
   return (
-    <div className="fixed top-5 right-5 z-[9999] flex flex-col gap-2 pointer-events-none">
+    <div className="pointer-events-none fixed right-5 top-5 z-[9999] flex flex-col gap-2">
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium pointer-events-auto transition-all
-            ${t.type === 'success'
-              ? 'bg-[#0A2E1A] border-[#10B981]/40 text-[#10B981]'
-              : 'bg-[#2E0A0A] border-[#EF4444]/40 text-[#EF4444]'
-            }`}
+          role="status"
+          className={`pointer-events-auto flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${
+            t.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : 'border-rose-200 bg-rose-50 text-rose-900'
+          }`}
         >
           {t.type === 'success' ? (
-            <CheckCircle className="w-4 h-4 flex-shrink-0" />
+            <CheckCircle className="h-4 w-4 shrink-0" />
           ) : (
-            <XCircle className="w-4 h-4 flex-shrink-0" />
+            <XCircle className="h-4 w-4 shrink-0" />
           )}
           <span>{t.message}</span>
           <button
+            type="button"
             onClick={() => onDismiss(t.id)}
-            className="ml-2 opacity-60 hover:opacity-100 transition-opacity"
+            className="ml-2 opacity-60 transition hover:opacity-100"
             aria-label="Dismiss"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
       ))}
     </div>
   );
 }
-
-// ─── Quick Ban Modal (from alert) ─────────────────────────────────────────────
 
 interface QuickBanModalProps {
   state: QuickBanModalState;
@@ -149,7 +131,7 @@ function QuickBanModal({ state, token, onClose, onSuccess, onError }: QuickBanMo
 
   useEffect(() => {
     if (state.open && state.alert) {
-      setReason(`Automated threat detected: ${state.alert.attack_type}. Banned from alert panel.`);
+      setReason(`Suspended for ${formatAttackType(state.alert.attack_type)} (${state.alert.risk_level}).`);
       setMode('24h');
     }
   }, [state.open, state.alert]);
@@ -164,26 +146,21 @@ function QuickBanModal({ state, token, onClose, onSuccess, onError }: QuickBanMo
           ? { permanent: true, reason }
           : { duration_hours: 24, reason };
 
-      const res = await fetch(
-        `${API_BASE}/admin/users/${state.alert!.user_id}/ban`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(body),
-        }
-      );
+      const res = await fetch(`${API_BASE}/admin/users/${state.alert!.user_id}/ban`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
 
       if (res.ok) {
-        onSuccess(
-          `${state.alert!.username} banned (${mode === 'permanent' ? 'permanent' : '24h'}) from alert.`
-        );
+        onSuccess(`${state.alert!.username} suspended (${mode === 'permanent' ? 'permanent' : '24h'}).`);
         onClose();
       } else {
         const err = await res.json().catch(() => ({}));
-        onError(err.detail || 'Failed to ban user.');
+        onError(err.detail || 'Failed to suspend user.');
       }
     } catch {
       onError('Network error.');
@@ -193,42 +170,42 @@ function QuickBanModal({ state, token, onClose, onSuccess, onError }: QuickBanMo
   };
 
   return (
-    <div className="fixed inset-0 z-[9000] flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-sm mx-4 bg-[#12121A] border border-[#EF4444]/30 rounded-2xl shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#2A2A38] flex items-center justify-between">
+    <div className="fixed inset-0 z-[9000] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+      <div className="fixed inset-0 bg-slate-950/35 backdrop-blur-[1px]" onClick={onClose} />
+      <div className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <div className="flex items-center gap-2">
-            <Ban className="w-4 h-4 text-[#EF4444]" />
-            <span className="text-sm font-semibold text-[#E8E8F0]">Quick Ban</span>
-            <span className="text-xs text-[#8B8B9E]">— {state.alert.user_email}</span>
+            <Ban className="h-4 w-4 text-rose-600" />
+            <span className="text-sm font-bold text-slate-900">Quick Suspend</span>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-[#1A1A24] rounded-lg" aria-label="Close">
-            <X className="w-4 h-4 text-[#8B8B9E]" />
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-500 hover:bg-stone-100" aria-label="Close">
+            <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="p-5 space-y-4">
-          {/* Attack context */}
-          <div className="px-3 py-2.5 bg-[#EF4444]/10 border border-[#EF4444]/20 rounded-lg text-xs text-[#EF4444]">
-            <span className="font-semibold">Threat:</span> {formatAttackType(state.alert.attack_type)} &bull; {state.alert.risk_level}
+        <div className="space-y-4 p-5">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-900">
+            <span className="font-semibold">{state.alert.user_email}</span> · {formatAttackType(state.alert.attack_type)}
           </div>
 
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button
+              type="button"
               onClick={() => setMode('24h')}
-              className={`flex-1 py-2 rounded-lg text-xs font-semibold border transition-all ${
+              className={`rounded-xl border py-2 text-xs font-semibold transition ${
                 mode === '24h'
-                  ? 'bg-[#7C3AED]/20 border-[#7C3AED]/50 text-[#D946EF]'
-                  : 'bg-[#0A0A0F] border-[#2A2A38] text-[#8B8B9E]'
+                  ? 'border-orange-300 bg-orange-50 text-orange-900'
+                  : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
               }`}
             >
               24 Hours
             </button>
             <button
+              type="button"
               onClick={() => setMode('permanent')}
-              className={`flex-1 py-2 rounded-lg text-xs font-semibold border transition-all ${
+              className={`rounded-xl border py-2 text-xs font-semibold transition ${
                 mode === 'permanent'
-                  ? 'bg-[#EF4444]/20 border-[#EF4444]/50 text-[#EF4444]'
-                  : 'bg-[#0A0A0F] border-[#2A2A38] text-[#8B8B9E]'
+                  ? 'border-rose-300 bg-rose-50 text-rose-900'
+                  : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
               }`}
             >
               Permanent
@@ -239,21 +216,26 @@ function QuickBanModal({ state, token, onClose, onSuccess, onError }: QuickBanMo
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={2}
-            className="w-full px-3 py-2 bg-[#0A0A0F] border border-[#2A2A38] rounded-lg text-xs text-[#E8E8F0] placeholder-[#8B8B9E] focus:outline-none focus:border-[#7C3AED] resize-none"
+            className="w-full resize-none rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
             placeholder="Reason…"
           />
 
           <div className="flex gap-2">
-            <button onClick={onClose} className="flex-1 py-2 rounded-lg text-xs bg-[#1A1A24] text-[#8B8B9E] border border-[#2A2A38]">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 rounded-xl border border-stone-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-stone-50"
+            >
               Cancel
             </button>
             <button
+              type="button"
               id="quick-ban-confirm-btn"
               onClick={handleBan}
               disabled={loading}
-              className="flex-1 py-2 rounded-lg text-xs font-bold bg-[#EF4444] hover:bg-[#DC2626] text-white transition-colors disabled:opacity-50"
+              className="flex-1 rounded-xl bg-rose-600 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
             >
-              {loading ? 'Banning…' : 'Confirm Ban'}
+              {loading ? 'Suspending…' : 'Confirm Suspend'}
             </button>
           </div>
         </div>
@@ -261,91 +243,6 @@ function QuickBanModal({ state, token, onClose, onSuccess, onError }: QuickBanMo
     </div>
   );
 }
-
-// ─── Alert Card ───────────────────────────────────────────────────────────────
-
-interface AlertCardProps {
-  alert: Alert;
-  onTakeAction: (alert: Alert) => void;
-  onQuickBan: (alert: Alert) => void;
-  isNew: boolean;
-}
-
-function AlertCard({ alert, onTakeAction, onQuickBan, isNew }: AlertCardProps) {
-  const colors = severityColor(alert.risk_level);
-
-  return (
-    <div
-      className={`relative flex flex-col items-stretch gap-3 rounded-xl border px-4 py-4 transition-all sm:flex-row sm:items-start sm:gap-4 sm:px-5
-        ${colors.border} ${colors.glow}
-        bg-[#0D0D15]
-        ${isNew ? 'animate-[pulse_1s_ease-in-out]' : ''}
-      `}
-    >
-      {/* Severity dot */}
-      <div className="flex-shrink-0 mt-1">
-        <div className={`w-2.5 h-2.5 rounded-full ${colors.dot} ${alert.risk_level === 'CRITICAL' ? 'animate-pulse' : ''}`} />
-      </div>
-
-      {/* Content */}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${colors.badge}`}>
-              {alert.risk_level}
-            </span>
-            <span className="text-xs font-semibold text-[#E8E8F0]">
-              {formatAttackType(alert.attack_type)}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-[#8B8B9E] flex-shrink-0">
-            <Clock className="w-3 h-3" />
-            {formatRelativeTime(alert.timestamp)}
-          </div>
-        </div>
-
-        <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-[#8B8B9E]">
-          <User className="w-3 h-3 flex-shrink-0" />
-          <span className="font-medium text-[#C4C4D4]">{alert.user_email}</span>
-          <span className="text-[#3A3A48]">•</span>
-          <span className="min-w-0 flex-1 truncate sm:max-w-xs" title={alert.prompt}>
-            {alert.prompt}
-          </span>
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div className="flex shrink-0 items-center justify-end gap-2 sm:justify-start">
-        <button
-          id={`take-action-${alert.id}`}
-          onClick={() => onTakeAction(alert)}
-          className="flex min-h-11 items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold
-            bg-[#7C3AED]/20 hover:bg-[#7C3AED]/30 text-[#D946EF]
-            border border-[#7C3AED]/30 hover:border-[#7C3AED]/50
-            transition-all"
-          aria-label={`Take action on alert from ${alert.user_email}`}
-        >
-          Take Action
-          <ChevronRight className="w-3 h-3" />
-        </button>
-        <button
-          id={`quick-ban-${alert.id}`}
-          onClick={() => onQuickBan(alert)}
-          className="flex min-h-11 items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold
-            bg-[#EF4444]/15 hover:bg-[#EF4444]/25 text-[#EF4444]
-            border border-[#EF4444]/30 hover:border-[#EF4444]/50
-            transition-all"
-          aria-label={`Quick ban ${alert.user_email}`}
-        >
-          <Ban className="w-3 h-3" />
-          Ban
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function AdminHome() {
   const { token } = useAuth();
@@ -354,7 +251,6 @@ export default function AdminHome() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [alertsLoading, setAlertsLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [newAlertIds, setNewAlertIds] = useState<Set<string>>(new Set());
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [quickBanModal, setQuickBanModal] = useState<QuickBanModalState>({
     open: false,
@@ -362,7 +258,6 @@ export default function AdminHome() {
   });
   const prevAlertIdsRef = useRef<Set<string>>(new Set());
 
-  // ── Toast helpers ──────────────────────────────────────────────────────────
   const addToast = useCallback((type: Toast['type'], message: string) => {
     const id = Date.now();
     setToasts((prev) => [...prev, { id, type, message }]);
@@ -373,61 +268,30 @@ export default function AdminHome() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // ── Fetch alerts ───────────────────────────────────────────────────────────
   const fetchAlerts = useCallback(async () => {
     if (!token) return;
     try {
       const res = await fetch(`${API_BASE}/admin/alerts`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-
-      if (!res.ok) {
-        console.warn(`Admin alerts request failed with status ${res.status}`);
-        return;
-      }
-
+      if (!res.ok) return;
       const data = await res.json();
-      console.log("Fetched alerts:", data);
-
       const incoming: Alert[] = Array.isArray(data.alerts) ? data.alerts : [];
-
-      // Detect genuinely new alerts (not in previous fetch)
-      const incoming_ids = new Set(incoming.map((a) => a.id));
-      const brandNew = new Set(
-        [...incoming_ids].filter((id) => !prevAlertIdsRef.current.has(id))
-      );
-      prevAlertIdsRef.current = incoming_ids;
-
-      if (brandNew.size > 0) {
-        setNewAlertIds(brandNew);
-        setTimeout(() => setNewAlertIds(new Set()), 2000);
-      }
-
+      prevAlertIdsRef.current = new Set(incoming.map((a) => a.id));
       setAlerts(incoming);
       setLastUpdated(new Date());
-    } catch (err) {
-      // Silent — don't spam errors in background polling, but keep a breadcrumb.
-      console.warn("Failed to fetch admin alerts:", err);
+    } catch {
+      // Keep last known alerts on transient poll failure.
     } finally {
       setAlertsLoading(false);
     }
   }, [token]);
 
-  // Initial fetch + 10-second polling
   useEffect(() => {
-    fetchAlerts();
+    void fetchAlerts();
     const interval = setInterval(fetchAlerts, 10000);
     return () => clearInterval(interval);
   }, [fetchAlerts]);
-
-  // ── Handlers ───────────────────────────────────────────────────────────────
-  const handleTakeAction = (alert: Alert) => {
-    navigate(`/admin/users?q=${encodeURIComponent(alert.user_email)}`);
-  };
-
-  const handleQuickBan = (alert: Alert) => {
-    setQuickBanModal({ open: true, alert });
-  };
 
   const criticalCount = alerts.filter((a) => a.risk_level === 'CRITICAL').length;
   const highCount = alerts.filter((a) => a.risk_level === 'HIGH').length;
@@ -443,121 +307,156 @@ export default function AdminHome() {
         onError={(msg) => addToast('error', msg)}
       />
 
-      <div className="space-y-8">
-        {/* ── Live Threat Alerts ─────────────────────────────────────────── */}
+      <div className="space-y-6">
+        {/* Live Threat Alerts */}
         <section
           aria-labelledby="live-alerts-heading"
-          className="rounded-2xl border border-[#EF4444]/20 bg-gradient-to-br from-[#0D0D15] to-[#120A0A] overflow-hidden"
+          className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"
         >
-          {/* Section header */}
-          <div className={`flex flex-col items-stretch gap-3 border-b border-[#EF4444]/15 bg-[#EF4444]/5 px-4 py-4 transition-shadow sm:flex-row sm:items-center sm:justify-between sm:px-6 ${newAlertIds.size > 0 ? 'animate-pulse shadow-[inset_0_0_28px_rgba(239,68,68,0.16)]' : ''}`}>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <div className="relative flex-shrink-0">
-                <div className="w-9 h-9 rounded-lg bg-[#EF4444]/20 flex items-center justify-center">
-                  <Zap className="w-5 h-5 text-[#EF4444]" />
-                </div>
-                {alerts.length > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#EF4444] rounded-full text-[9px] font-bold text-white flex items-center justify-center">
-                    {alerts.length}
-                  </span>
-                )}
+          <div className="flex flex-col gap-3 border-b border-stone-200 bg-[#fafaf8] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-200">
+                <AlertTriangle className="h-4.5 w-4.5" />
               </div>
               <div>
-                <h1
-                  id="live-alerts-heading"
-                  className="text-base font-bold text-[#E8E8F0] flex items-center gap-2"
-                >
-                  🚨 Live Threat Alerts
-                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/20 px-1.5 py-0.5 rounded-full">
-                    <Radio className="w-2.5 h-2.5 animate-pulse" />
-                    LIVE
+                <h1 id="live-alerts-heading" className="flex items-center gap-2 text-base font-bold text-slate-900">
+                  Live Threat Alerts
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                    <Radio className="h-2.5 w-2.5 animate-pulse" /> LIVE
                   </span>
                 </h1>
-                <p className="text-xs text-[#8B8B9E]">
-                  Highest-risk blocked requests — auto-refreshes every 10s
+                <p className="text-xs text-slate-500">
+                  Recent high-risk blocked requests · refreshes every 10s
                 </p>
               </div>
             </div>
 
-            {/* Status & refresh */}
-            <div className="flex items-center gap-3">
-              {/* Summary badges */}
+            <div className="flex flex-wrap items-center gap-2">
               {criticalCount > 0 && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/30">
-                  <AlertTriangle className="w-3 h-3" />
+                <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800">
                   {criticalCount} Critical
                 </span>
               )}
               {highCount > 0 && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#F97316]/20 text-[#F97316] border border-[#F97316]/30">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
                   {highCount} High
                 </span>
               )}
-
               <button
+                type="button"
                 id="refresh-alerts-btn"
-                onClick={() => { setAlertsLoading(true); fetchAlerts(); }}
-                className="p-2 hover:bg-[#1A1A24] rounded-lg transition-colors"
+                onClick={() => {
+                  setAlertsLoading(true);
+                  void fetchAlerts();
+                }}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-white text-slate-600 transition hover:bg-stone-50 hover:text-slate-900"
                 aria-label="Refresh alerts"
-                title="Refresh now"
               >
-                <RefreshCw className={`w-4 h-4 text-[#8B8B9E] ${alertsLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-4 w-4 ${alertsLoading ? 'animate-spin' : ''}`} />
               </button>
             </div>
           </div>
 
-          {/* Alert list */}
-          <div className="p-4 space-y-2.5">
+          <div className="divide-y divide-stone-100">
             {alertsLoading && alerts.length === 0 ? (
-              <div className="flex items-center justify-center py-10 gap-2 text-[#8B8B9E] text-sm">
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                Loading alerts…
+              <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
+                <RefreshCw className="h-4 w-4 animate-spin" /> Loading alerts…
               </div>
             ) : alerts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 gap-3">
-                <div className="w-12 h-12 rounded-full bg-[#10B981]/10 flex items-center justify-center">
-                  <Shield className="w-6 h-6 text-[#10B981]" />
+              <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                  <Shield className="h-5 w-5" />
                 </div>
-                <p className="text-sm text-[#8B8B9E]">No active threats detected. All systems secure.</p>
-                <p className="text-xs text-[#3A3A48]">Monitoring continues in the background.</p>
+                <p className="text-sm font-medium text-slate-800">No active high-risk alerts</p>
+                <p className="text-xs text-slate-500">Monitoring continues in the background.</p>
               </div>
             ) : (
-              alerts.map((alert) => (
-                <AlertCard
-                  key={alert.id}
-                  alert={alert}
-                  onTakeAction={handleTakeAction}
-                  onQuickBan={handleQuickBan}
-                  isNew={newAlertIds.has(alert.id)}
-                />
-              ))
+              alerts.map((alert) => {
+                const style = severityStyle(alert.risk_level);
+                return (
+                  <div
+                    key={alert.id}
+                    className="flex flex-col gap-3 px-5 py-3.5 transition hover:bg-stone-50/70 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${style.dot}`} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${style.badge}`}>
+                            {alert.risk_level}
+                          </span>
+                          <span className="text-sm font-semibold text-slate-900">
+                            {formatAttackType(alert.attack_type)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                            <Clock className="h-3 w-3" /> {formatRelativeTime(alert.timestamp)}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-600">
+                          <User className="h-3 w-3 shrink-0 text-slate-400" />
+                          <span className="font-medium text-slate-800">{alert.user_email}</span>
+                          <span className="text-slate-300">·</span>
+                          <span className="truncate" title={alert.prompt}>
+                            {alert.prompt}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        id={`take-action-${alert.id}`}
+                        onClick={() => navigate(`/admin/users?q=${encodeURIComponent(alert.user_email)}`)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                      >
+                        Take Action <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        id={`quick-ban-${alert.id}`}
+                        onClick={() => setQuickBanModal({ open: true, alert })}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                      >
+                        <Ban className="h-3.5 w-3.5" /> Ban
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
 
-          {/* Footer */}
           {lastUpdated && (
-            <div className="px-5 py-2.5 border-t border-[#1A1A24] flex items-center justify-between text-[10px] text-[#3A3A48]">
+            <div className="flex items-center justify-between border-t border-stone-100 bg-[#fafaf8] px-5 py-2.5 text-[11px] text-slate-500">
               <span>Last updated: {lastUpdated.toLocaleTimeString()}</span>
-              <span>Showing up to 10 most recent HIGH/CRITICAL incidents</span>
+              <span>Showing up to 10 recent HIGH/CRITICAL incidents</span>
             </div>
           )}
         </section>
 
-        {/* ── Quick-nav cards ────────────────────────────────────────────── */}
+        {/* Quick Navigation */}
         <section aria-label="Quick navigation">
-          <h2 className="text-sm font-semibold text-[#8B8B9E] uppercase tracking-wider mb-4">
+          <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
             Control Center
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 id: 'nav-users',
                 icon: User,
                 title: 'User Management',
-                desc: 'View, warn, and ban users.',
+                desc: 'View, warn, suspend, and restore users.',
                 href: '/admin/users',
-                accent: 'from-[#7C3AED] to-[#D946EF]',
-                border: 'border-[#7C3AED]/20 hover:border-[#7C3AED]/40',
+                tone: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+              },
+              {
+                id: 'nav-api-keys',
+                icon: KeyRound,
+                title: 'API Keys & Tenants',
+                desc: 'Track keys, usage, and monthly quotas.',
+                href: '/admin/api-keys',
+                tone: 'bg-teal-50 text-teal-700 border-teal-200',
               },
               {
                 id: 'nav-attacks',
@@ -565,8 +464,7 @@ export default function AdminHome() {
                 title: 'Attack Patterns',
                 desc: 'Analyze threat classifications.',
                 href: '/admin/attacks',
-                accent: 'from-[#EF4444] to-[#F97316]',
-                border: 'border-[#EF4444]/20 hover:border-[#EF4444]/40',
+                tone: 'bg-amber-50 text-amber-700 border-amber-200',
               },
               {
                 id: 'nav-requests',
@@ -574,26 +472,24 @@ export default function AdminHome() {
                 title: 'Request Log',
                 desc: 'Inspect all protected requests.',
                 href: '/admin/requests',
-                accent: 'from-[#3B82F6] to-[#06B6D4]',
-                border: 'border-[#3B82F6]/20 hover:border-[#3B82F6]/40',
+                tone: 'bg-sky-50 text-sky-700 border-sky-200',
               },
             ].map((card) => (
               <button
                 key={card.id}
+                type="button"
                 id={card.id}
                 onClick={() => navigate(card.href)}
-                className={`group flex items-center gap-4 p-5 rounded-xl bg-[#12121A] border ${card.border} transition-all text-left`}
+                className="group flex items-center gap-3.5 rounded-2xl border border-stone-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md"
               >
-                <div
-                  className={`w-10 h-10 rounded-xl bg-gradient-to-br ${card.accent} flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform`}
-                >
-                  <card.icon className="w-5 h-5 text-white" />
+                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${card.tone}`}>
+                  <card.icon className="h-5 w-5" />
                 </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-[#E8E8F0]">{card.title}</div>
-                  <div className="text-xs text-[#8B8B9E] mt-0.5">{card.desc}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-slate-900">{card.title}</div>
+                  <div className="mt-0.5 text-xs text-slate-500">{card.desc}</div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#3A3A48] group-hover:text-[#8B8B9E] ml-auto flex-shrink-0 transition-colors" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-teal-700" />
               </button>
             ))}
           </div>

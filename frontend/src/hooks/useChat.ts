@@ -77,15 +77,14 @@ export function useChat(sessionId: string) {
           return;
         }
 
-        // If a moderator bans the user during an active session, surface it
-        // immediately from the next protected request without changing the API flow.
+        // If the user is banned (either by admin or auto-ban), surface it immediately.
         if (response.status === 403) {
-          const detail = typeof data.detail === 'string' ? data.detail : data.detail?.code;
-          if (detail === 'user_banned' || data.code === 'user_banned') {
+          const detail = data.detail;
+          if (detail?.code === 'account_suspended' || detail === 'user_banned' || data.code === 'user_banned') {
             setTrustStatus({
               action: 'banned',
-              banned_until: data.banned_until ?? data.detail?.banned_until,
-              reason: data.reason ?? data.detail?.reason ?? 'Security policy violation',
+              banned_until: detail?.ends_at ?? detail?.banned_until ?? data.banned_until,
+              reason: detail?.reason ?? data.reason ?? 'Security policy violation',
             });
             return;
           }
@@ -96,20 +95,27 @@ export function useChat(sessionId: string) {
           throw new Error(detail || `Request failed (${response.status})`);
         }
 
-        // Check for trust issues
-        if (data.verdict === 'BLOCK') {
-          // Could be warning or ban
-          const trustCheck: TrustStatus = {
-            action: 'warning', // Will be updated by backend in future
-            warnings_count: 1, // Mock - should come from backend
+        // Use real backend trust_status when available.
+        if (data.trust_status && data.trust_status.action && data.trust_status.action !== 'ok') {
+          setTrustStatus({
+            action: data.trust_status.action,
+            warnings_count: data.trust_status.warnings_count,
+            warnings_left: data.trust_status.warnings_left,
+            banned_until: data.trust_status.banned_until,
+            reason: data.trust_status.reason || data.reason,
+            hours_left: data.trust_status.hours_left,
+          });
+        } else if (data.verdict === 'BLOCK') {
+          setTrustStatus({
+            action: 'warning',
+            warnings_count: 1,
             warnings_left: 2,
             reason: data.reason,
-          };
-          setTrustStatus(trustCheck);
+          });
         }
 
         // Set debate data if available
-        if (data.debate_triggered) {
+        if (data.debate_triggered || data.verdict) {
           setDebate({
             triage: {
               classification: data.risk_level || 'UNKNOWN',
@@ -120,6 +126,8 @@ export function useChat(sessionId: string) {
               verdict: data.verdict,
               confidence: data.confidence,
               reason: data.reason,
+              debate_id: data.debate_id,
+              attack_types: data.attack_types,
             },
           });
         }

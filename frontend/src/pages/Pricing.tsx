@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, BookOpen, Bot, Code2, GraduationCap, ShieldCheck } from 'lucide-react';
 import Navbar from '@/components/landing/Navbar';
+import { useAuth } from '@/contexts/AuthContext';
 
 const fxDate = '13 Dec 2026';
 const marketReferences = [
@@ -38,6 +39,7 @@ const marketReferences = [
 export default function Pricing() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
+  const { isAuthenticated } = useAuth();
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
@@ -130,7 +132,14 @@ export default function Pricing() {
 
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <button onClick={() => navigate('/developers')} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-5 py-3 text-sm font-semibold text-white">Explore API quickstart <ArrowRight size={16} /></button>
-          <button onClick={() => navigate('/login')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"><BookOpen size={16} /> Create a demo account</button>
+          {isAuthenticated ? (
+            <>
+              <button onClick={() => navigate('/billing')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"><BookOpen size={16} /> Manage Plan / Billing</button>
+              <button onClick={() => navigate('/chat')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">Back to Chat <ArrowRight size={16} /></button>
+            </>
+          ) : (
+            <button onClick={() => navigate('/login')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"><BookOpen size={16} /> Create a demo account</button>
+          )}
         </div>
 
         <p className="mt-8 text-center text-xs text-slate-500">No real payment is currently processed by Prohori. Pilot prices, discounts, and product availability must be confirmed before purchase.</p>
