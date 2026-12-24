@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Bell, LifeBuoy, BarChart3, Send, Check, Code2 } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Bell, LifeBuoy, BarChart3, Send, Check, Code2, Search } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
 
@@ -9,33 +9,58 @@ type Ticket = { id: string; subject: string; message: string; status: string; re
 
 export default function ProductCenter() {
   const { pathname } = useLocation();
+  const [params] = useSearchParams();
   const { token } = useAuth();
   const support = pathname === '/support';
   const [notices, setNotices] = useState<Notice[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [subject, setSubject] = useState('');
+  const [subject, setSubject] = useState(params.get('category') === 'feedback' ? 'Product feedback' : '');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const loadVersion = useRef(0);
+  const [ticketQuery, setTicketQuery] = useState('');
+  const [ticketStatus, setTicketStatus] = useState('all');
+  const [noticeFilter, setNoticeFilter] = useState<'all' | 'unread'>('all');
+  const visibleNotices = notices.filter(n => noticeFilter === 'all' || !n.read);
+  const filteredTickets = tickets.filter(t =>
+    (ticketStatus === 'all' || t.status.toLowerCase() === ticketStatus) &&
+    (t.subject + ' ' + t.message).toLowerCase().includes(ticketQuery.trim().toLowerCase())
+  );
+  const ticketStatuses = [...new Set(tickets.map(t => t.status.toLowerCase()))].sort();
   const request = async (path: string, options: RequestInit = {}) => {
     const response = await fetch(`${API_BASE_URL}/product${path}`, { ...options, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } });
     if (!response.ok) throw new Error('Could not complete the request. Please try again.');
     return response.json();
   };
   const load = async () => {
+    const version = ++loadVersion.current;
     setError('');
     try {
-      if (support) setTickets(await request('/support/tickets'));
-      else setNotices(await request('/notifications'));
-    } catch { setError('Unable to load this page. Please try again.'); }
+      if (support) {
+        const data = await request('/support/tickets');
+        if (version === loadVersion.current) setTickets(data);
+      } else {
+        const data = await request('/notifications');
+        if (version === loadVersion.current) setNotices(data);
+      }
+    } catch { if (version === loadVersion.current) setError('Unable to load this page. Please try again.'); }
+    finally { if (version === loadVersion.current) setLoading(false); }
   };
   useEffect(() => {
     if (!token) return;
+    setLoading(true);
+    setTicketQuery('');
+    setTicketStatus('all');
+    setNoticeFilter('all');
+    setNotices([]);
+    setTickets([]);
     void load();
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') void load();
     }, 30000);
-    return () => window.clearInterval(interval);
+    return () => { window.clearInterval(interval); ++loadVersion.current; };
   }, [token, support]);
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setError('');
@@ -59,7 +84,14 @@ export default function ProductCenter() {
       <button disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-3 font-semibold text-white disabled:opacity-50"><Send size={16}/> {busy ? 'Sending…' : 'Submit ticket'}</button>
     </form>}
     <section className="space-y-3"><h2 className="flex items-center gap-2 font-semibold">{support ? <LifeBuoy size={18}/> : <Bell size={18}/>} {support ? 'Your tickets' : 'Your updates'}</h2>
-      {support ? (tickets.length ? tickets.map(t => <article key={t.id} className="rounded-2xl border border-stone-200 bg-white p-5"><div className="flex justify-between gap-3"><h3 className="font-semibold">{t.subject}</h3><span className="text-sm capitalize text-teal-700">{t.status}</span></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{t.message}</p>{t.reply && <p className="mt-3 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">Team reply: {t.reply}</p>}</article>) : <p className="rounded-2xl bg-white p-5 text-slate-600">No support tickets yet.</p>) : (notices.length ? notices.map(n => <article key={n.id} className={`rounded-2xl border p-5 ${noticeTone(n.kind)}`}><h3 className="font-semibold">{n.title}</h3><p className="mt-2 whitespace-pre-wrap text-sm">{n.body}</p><p className="mt-2 text-xs">{new Date(n.created_at).toLocaleString()}</p>{n.ends_at && <p className="mt-2 text-sm">Ends: {new Date(n.ends_at).toLocaleString()}</p>}{!n.read && <button onClick={() => void markRead(n.id)} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-teal-700"><Check size={15}/> Mark as read</button>}</article>) : <p className="rounded-2xl bg-white p-5 text-slate-600">You have no notifications yet.</p>)}
+      {!support && <div className="flex gap-2" aria-label="Notification filters">
+        {(['all', 'unread'] as const).map(f => <button type="button" key={f} aria-pressed={noticeFilter === f} onClick={() => setNoticeFilter(f)} className={`rounded-full border px-4 py-2 text-sm font-medium capitalize ${noticeFilter === f ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-200 bg-white text-slate-700'}`}>{f}</button>)}
+      </div>}
+      {support && tickets.length > 0 && <div className="flex flex-wrap gap-3 rounded-2xl border border-stone-200 bg-white p-4">
+        <label className="flex min-h-11 min-w-40 flex-1 items-center gap-2 rounded-xl border border-stone-300 px-3 text-slate-500"><Search size={17}/><input aria-label="Search tickets" placeholder="Search tickets" value={ticketQuery} onChange={e => setTicketQuery(e.target.value)} className="w-full bg-transparent text-sm text-slate-900 outline-none"/></label>
+        <select aria-label="Filter ticket status" value={ticketStatus} onChange={e => setTicketStatus(e.target.value)} className="min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm"><option value="all">All statuses</option>{ticketStatuses.map(s => <option key={s} value={s}>{s}</option>)}</select>
+      </div>}
+      {loading ? <p role="status" className="rounded-2xl bg-white p-5 text-slate-600">Loading…</p> : error ? null : support ? (filteredTickets.length ? filteredTickets.map(t => <article key={t.id} className="rounded-2xl border border-stone-200 bg-white p-5"><div className="flex justify-between gap-3"><h3 className="font-semibold">{t.subject}</h3><span className="text-sm capitalize text-teal-700">{t.status}</span></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{t.message}</p>{t.reply && <p className="mt-3 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">Team reply: {t.reply}</p>}</article>) : <p className="rounded-2xl bg-white p-5 text-slate-600">{tickets.length ? 'No tickets match your filters.' : 'No support tickets yet.'}</p>) : (visibleNotices.length ? visibleNotices.map(n => <article key={n.id} className={`rounded-2xl border p-5 ${noticeTone(n.kind)}`}><h3 className="font-semibold">{n.title}</h3><p className="mt-2 whitespace-pre-wrap text-sm">{n.body}</p><p className="mt-2 text-xs">{new Date(n.created_at).toLocaleString()}</p>{n.ends_at && <p className="mt-2 text-sm">Ends: {new Date(n.ends_at).toLocaleString()}</p>}{!n.read && <button onClick={() => void markRead(n.id)} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-teal-700"><Check size={15}/> Mark as read</button>}</article>) : <p className="rounded-2xl bg-white p-5 text-slate-600">{notices.length ? 'No notifications match this filter.' : 'You have no notifications yet.'}</p>)}
     </section>
     <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold text-teal-700"><Link to="/billing" className="inline-flex items-center gap-1"><BarChart3 size={16}/> Usage & billing</Link><Link to="/developers" className="inline-flex items-center gap-1"><Code2 size={16}/> Developer portal</Link></div>
   </div></main>;

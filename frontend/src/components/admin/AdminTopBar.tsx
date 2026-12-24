@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { Menu, Search, Bell, ArrowLeft } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface AdminTopBarProps {
   onMenuClick: () => void;
@@ -8,6 +9,7 @@ interface AdminTopBarProps {
 
 export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
   const location = useLocation();
+  const { isSuperAdmin } = useAuth();
   const [currentTime, setCurrentTime] = useState(new Date());
 
   useEffect(() => {
@@ -74,14 +76,16 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
           <span className="absolute top-1 right-1 w-2 h-2 bg-[#EF4444] rounded-full"></span>
         </button>
 
-        {/* Back to Chat */}
-        <Link
-          to="/chat"
-          className="hidden items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 sm:flex"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Chat</span>
-        </Link>
+        {/* Back to Chat (hidden for super_admin) */}
+        {!isSuperAdmin && (
+          <Link
+            to="/chat"
+            className="hidden items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 sm:flex"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Chat</span>
+          </Link>
+        )}
       </div>
     </header>
   );

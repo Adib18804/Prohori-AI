@@ -124,5 +124,14 @@ export default function AdminSidebar({ isOpen, onClose, onOpen }: AdminSidebarPr
 }
 
 function LinkToChatIcon() {
-  return <Link to="/chat" aria-label="Open Prohori AI chat" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriMark size="md" /></Link>;
+  const { isSuperAdmin } = useAuth();
+  return (
+    <Link
+      to={isSuperAdmin ? '/admin' : '/chat'}
+      aria-label={isSuperAdmin ? 'Prohori AI admin overview' : 'Open Prohori AI chat'}
+      className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+    >
+      <ProhoriMark size="md" />
+    </Link>
+  );
 }

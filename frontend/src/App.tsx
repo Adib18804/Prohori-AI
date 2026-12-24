@@ -18,6 +18,9 @@ import Chat from '@/pages/Chat';
 import Pricing from '@/pages/Pricing';
 import Billing from '@/pages/Billing';
 import ProductCenter from '@/pages/ProductCenter';
+import HelpCenter from '@/pages/HelpCenter';
+import GettingStarted from '@/pages/GettingStarted';
+import CompanyWorkspace from '@/pages/CompanyWorkspace';
 import LandingOrDashboard from '@/pages/LandingOrDashboard';
 import Developers from '@/pages/Developers';
 import ApiDocsPage from '@/pages/ApiDocsPage';
@@ -108,6 +111,9 @@ function App() {
                 <Route path="billing" element={<Billing />} />
                 <Route path="notifications" element={<ProductCenter />} />
                 <Route path="support" element={<ProductCenter />} />
+                <Route path="help" element={<HelpCenter />} />
+                <Route path="getting-started" element={<GettingStarted />} />
+                <Route path="company-workspace" element={<CompanyWorkspace />} />
                 <Route path="incidents" element={<IncidentViewer />} />
                 <Route path="incidents/:id" element={<IncidentViewer />} />
                 <Route path="debates/:id" element={<DebateTranscriptPage />} />

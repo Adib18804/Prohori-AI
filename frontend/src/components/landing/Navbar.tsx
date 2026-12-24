@@ -7,7 +7,9 @@ import { useAuth } from '@/contexts/AuthContext';
 
 export default function Navbar() {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isSuperAdmin } = useAuth();
+  const workspacePath = isSuperAdmin ? '/admin' : '/chat';
+  const workspaceLabel = isSuperAdmin ? 'Admin Console' : 'Back to Workspace';
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -95,12 +97,12 @@ export default function Navbar() {
                     Billing
                   </button>
                   <motion.button
-                    onClick={() => navigate('/chat')}
+                    onClick={() => navigate(workspacePath)}
                     className="px-5 py-2.5 text-sm font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta shadow-glow-sm hover:shadow-glow focus-ring-premium flex items-center gap-2"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                   >
-                    Back to Workspace
+                    {workspaceLabel}
                     <ArrowRight className="w-4 h-4" />
                   </motion.button>
                 </>
@@ -171,12 +173,12 @@ export default function Navbar() {
                   </button>
                   <button
                     onClick={() => {
-                      navigate('/chat');
+                      navigate(workspacePath);
                       setMobileMenuOpen(false);
                     }}
                     className="w-full px-5 py-3 text-base font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta flex items-center justify-center gap-2"
                   >
-                    Back to Workspace
+                    {workspaceLabel}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </>

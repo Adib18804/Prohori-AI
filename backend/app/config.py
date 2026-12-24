@@ -93,6 +93,15 @@ class Settings(BaseSettings):
     
     # Vector Database
     vector_dimension: int = 1536
+
+    # SMTP Email Configuration (Gmail / Standard SMTP)
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: Optional[str] = None
+    smtp_password: Optional[str] = None
+    smtp_from_email: Optional[str] = None
+    smtp_from_name: str = "Prohori AI"
+    smtp_use_tls: bool = True
     
     model_config = SettingsConfigDict(
         env_file=str(_ENV_FILE) if _ENV_FILE.exists() else ".env",

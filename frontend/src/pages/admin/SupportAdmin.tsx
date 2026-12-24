@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
+import { Search } from 'lucide-react';
 
 type Ticket = { id: string; subject: string; message: string; status: string; reply?: string; created_at: string };
 
@@ -13,6 +14,11 @@ export default function SupportAdmin() {
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const statuses = [...new Set(tickets.map(t => t.status.toLowerCase()))].sort();
+  const visible = tickets.filter(t => (filter === 'all' || t.status.toLowerCase() === filter) &&
+    (t.subject + ' ' + t.message).toLowerCase().includes(query.trim().toLowerCase()));
   const announce = async () => {
     setBusy(true); setStatus('');
     try {
@@ -62,8 +68,12 @@ export default function SupportAdmin() {
       <textarea required minLength={5} maxLength={4000} value={body} onChange={e => setBody(e.target.value)} placeholder="Announcement message" className="w-full rounded-xl border border-stone-300 p-3" />
       <button disabled={busy} className="rounded-xl bg-teal-700 px-4 py-2 text-white">Publish announcement</button>
     </form>
-    {!tickets.length && <p className="rounded-xl bg-white p-5 text-slate-600">No support tickets to display.</p>}
-    {tickets.map(t => <article key={t.id} className="rounded-2xl border border-stone-200 bg-white p-5"><div className="flex justify-between gap-4"><h2 className="font-semibold">{t.subject}</h2><span className="text-sm text-teal-700">{t.status}</span></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{t.message}</p>
+    {tickets.length > 0 && <div className="flex flex-wrap gap-3 rounded-2xl border border-stone-200 bg-white p-4">
+      <label className="flex min-h-11 min-w-40 flex-1 items-center gap-2 rounded-xl border border-stone-300 px-3 text-slate-500"><Search size={17}/><input aria-label="Search support inbox" placeholder="Search support inbox" value={query} onChange={e => setQuery(e.target.value)} className="w-full bg-transparent text-sm text-slate-900 outline-none"/></label>
+      <select aria-label="Filter support status" value={filter} onChange={e => setFilter(e.target.value)} className="min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm"><option value="all">All statuses</option>{statuses.map(s => <option key={s} value={s}>{s}</option>)}</select>
+    </div>}
+    {!visible.length && <p className="rounded-xl bg-white p-5 text-slate-600">{tickets.length ? 'No tickets match your filters.' : 'No support tickets to display.'}</p>}
+    {visible.map(t => <article key={t.id} className="rounded-2xl border border-stone-200 bg-white p-5"><div className="flex justify-between gap-4"><h2 className="font-semibold">{t.subject}</h2><span className="text-sm text-teal-700">{t.status}</span></div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{t.message}</p>
       {t.reply && <p className="mt-3 rounded-xl bg-teal-50 p-3 text-sm">Reply: {t.reply}</p>}
       {selected === t.id ? <form className="mt-4 space-y-3" onSubmit={e => { e.preventDefault(); void send(t.id); }}><textarea required maxLength={4000} value={reply} onChange={e => setReply(e.target.value)} className="w-full rounded-xl border border-stone-300 p-3" placeholder="Write your reply"/><button disabled={busy} className="rounded-xl bg-teal-700 px-4 py-2 text-white">Send and resolve</button> <button type="button" onClick={() => setSelected(null)} className="px-3 py-2">Cancel</button></form> : <button onClick={() => { setSelected(t.id); setReply(''); }} className="mt-3 text-sm font-semibold text-teal-700">Reply</button>}
     </article>)}

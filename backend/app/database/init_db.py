@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from app.database.session import Base, SessionLocal, engine
 from app.ml import classifier as ml_classifier
 from app.rag import attack_memory
-from app.services.auth_service import seed_demo_users
 
 logger = logging.getLogger("prohori.init")
 
@@ -34,7 +33,7 @@ def init_database() -> None:
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        seed_demo_users(db)
+        logger.info("Database tables initialized")
         added = attack_memory.seed_attack_patterns(db)
         logger.info("database ready (seeded %s new attack patterns)", added)
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { ShieldCheck, LayoutDashboard, AlertTriangle, Settings, LogOut, MessagesSquare, Menu, X, User, Bell, CreditCard, Code2, LifeBuoy } from 'lucide-react';
+import { ShieldCheck, LayoutDashboard, AlertTriangle, Settings, LogOut, MessagesSquare, Menu, X, User, Bell, CreditCard, Code2, LifeBuoy, BookOpen, Sparkles, Building2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { WorkspaceNavigationContext } from '@/contexts/WorkspaceNavigationContext';
 import { ProhoriBrand, ProhoriMark } from '@/components/brand/ProhoriBrand';
@@ -27,6 +27,8 @@ export default function Layout() {
   const canViewDeveloperPortal = isAdmin || isSuperAdmin || user?.role === 'developer';
 
   const navigation = [
+    { name: 'Getting started', href: '/getting-started', icon: Sparkles },
+    { name: 'Company workspace preview', href: '/company-workspace', icon: Building2 },
     { name: 'Protected Chat', href: '/chat', icon: MessagesSquare },
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Profile', href: '/profile', icon: User },
@@ -35,6 +37,7 @@ export default function Layout() {
     { name: 'Usage & billing', href: '/billing', icon: CreditCard },
     { name: 'Developer portal', href: '/developers', icon: Code2, developerOnly: true },
     { name: 'Support center', href: '/support', icon: LifeBuoy },
+    { name: 'Help center', href: '/help', icon: BookOpen },
     { name: 'Incidents', href: '/incidents', icon: AlertTriangle, adminOnly: true },
     { name: 'Admin Panel', href: '/admin', icon: ShieldCheck, superAdminOnly: true },
   ];

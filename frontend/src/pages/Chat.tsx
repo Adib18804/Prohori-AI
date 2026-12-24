@@ -14,8 +14,16 @@ import { useOpenWorkspaceNavigation } from '@/contexts/WorkspaceNavigationContex
 import { useNavigate, Link } from 'react-router-dom';
 
 export default function Chat() {
-  const { token, logout } = useAuth();
+  const { token, user, logout } = useAuth();
   const navigate = useNavigate();
+
+  // Super admin operates the control center, not the end-user chat workspace.
+  useEffect(() => {
+    const normalizedRole = (user?.role ?? '').trim().toLowerCase().replace(/_/g, '');
+    if (normalizedRole === 'superadmin') {
+      navigate('/admin', { replace: true });
+    }
+  }, [user?.role, navigate]);
   const openWorkspaceNavigation = useOpenWorkspaceNavigation();
   const { conversations, activeId, createConversation, selectConversation } = useConversations();
   const { messages, isLoading, debate, trustStatus, sendMessage, clearTrustStatus } = useChat(activeId);
