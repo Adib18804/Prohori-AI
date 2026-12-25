@@ -44,10 +44,13 @@ export default function CompanyWorkspace() {
   const [savingModels, setSavingModels] = useState(false);
   const [limitEdits, setLimitEdits] = useState<Record<string, string>>({});
   const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
+  const [latestJoinLink, setLatestJoinLink] = useState<string>('');
+  const [copiedLatestLink, setCopiedLatestLink] = useState<boolean>(false);
 
   const loadWorkspace = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setError('');
     try {
       const res = await fetch(`${API_BASE_URL}/company/workspace`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -119,6 +122,10 @@ export default function CompanyWorkspace() {
       setError(j.detail || 'Failed to send invitation.');
       return;
     }
+    const joinLink =
+      j.join_link || (j.token ? `${window.location.origin}/company-workspace?invite=${j.token}` : '');
+    setLatestJoinLink(joinLink);
+    setCopiedLatestLink(false);
     setNotice(j.message || 'Invitation created.');
     setInviteEmail('');
     await loadWorkspace();
@@ -325,6 +332,33 @@ export default function CompanyWorkspace() {
               </label>
               <button className={button}>Create Company Workspace</button>
             </form>
+            {latestJoinLink && (
+              <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/70 p-3">
+                <p className="text-xs font-semibold text-teal-900">
+                  Shareable Join Link (WhatsApp / Email):
+                </p>
+                <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <input
+                    type="text"
+                    readOnly
+                    value={latestJoinLink}
+                    onClick={(e) => (e.target as HTMLInputElement).select()}
+                    className="flex-1 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs text-slate-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(latestJoinLink);
+                      setCopiedLatestLink(true);
+                      setTimeout(() => setCopiedLatestLink(false), 2000);
+                    }}
+                    className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                  >
+                    {copiedLatestLink ? 'Copied!' : 'Copy Link'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -382,6 +416,33 @@ export default function CompanyWorkspace() {
                   </select>
                   <button className={button}>Send Email Invite</button>
                 </form>
+            {latestJoinLink && (
+              <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/70 p-3">
+                <p className="text-xs font-semibold text-teal-900">
+                  Shareable Join Link (WhatsApp / Email):
+                </p>
+                <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <input
+                    type="text"
+                    readOnly
+                    value={latestJoinLink}
+                    onClick={(e) => (e.target as HTMLInputElement).select()}
+                    className="flex-1 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs text-slate-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(latestJoinLink);
+                      setCopiedLatestLink(true);
+                      setTimeout(() => setCopiedLatestLink(false), 2000);
+                    }}
+                    className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                  >
+                    {copiedLatestLink ? 'Copied!' : 'Copy Link'}
+                  </button>
+                </div>
+              </div>
+            )}
 
                 <div className="space-y-2">
                   <h3 className="text-sm font-semibold text-slate-700">Active Members ({data.members.length})</h3>
