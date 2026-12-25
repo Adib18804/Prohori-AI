@@ -42,6 +42,7 @@ import SettingsTab from '@/pages/admin/SettingsTab';
 import DocsAdmin from '@/pages/admin/DocsAdmin';
 import SupportAdmin from '@/pages/admin/SupportAdmin';
 import ApiKeysTab from '@/pages/admin/ApiKeysTab';
+import OrganizationsTab from '@/pages/admin/OrganizationsTab';
 
 // Layout
 import Layout from '@/layouts/Layout';
@@ -86,8 +87,16 @@ function App() {
                 }
               >
                 <Route index element={<AdminHome />} />
+                <Route path="organizations" element={<OrganizationsTab />} />
                 <Route path="users" element={<UsersTab />} />
-                <Route path="revenue" element={<RevenueTab />} />
+                <Route
+                  path="revenue"
+                  element={
+                    <AdminGuard requireSuperAdmin={true}>
+                      <RevenueTab />
+                    </AdminGuard>
+                  }
+                />
                 <Route path="requests" element={<RequestsTab />} />
                 <Route path="attacks" element={<AttacksTab />} />
                 <Route path="system" element={<SystemTab />} />

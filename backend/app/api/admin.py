@@ -1180,3 +1180,237 @@ async def update_user_role(
     ))
     db.commit()
     return {"status": "ok", "user_id": str(user.id), "role": user.role}
+
+
+# ---------------------------------------------------------------------------
+# Client Organizations & Privacy-Safe Technical Diagnostics (Control Plane)
+# ---------------------------------------------------------------------------
+
+class AssignManagerPayload(BaseModel):
+    account_manager_email: Optional[str] = None
+    monthly_quota: Optional[int] = None
+    seat_limit: Optional[int] = None
+
+
+@router.get("/organizations")
+async def list_client_organizations(
+    q: Optional[str] = None,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Privacy-safe directory of all client organizations for Super Admin & Prohori Admin.
+    Never exposes private chat messages or raw user prompts."""
+    import json
+    from app.models.company import CompanyWorkspace, CompanyMember
+    from app.models.product import SupportTicket
+
+    query = db.query(CompanyWorkspace)
+    if q:
+        search = f"%{q.strip()}%"
+        query = query.filter(
+            (CompanyWorkspace.name.ilike(search)) | (CompanyWorkspace.domain.ilike(search))
+        )
+
+    workspaces = query.order_by(CompanyWorkspace.created_at.desc()).all()
+    now = datetime.utcnow()
+    items = []
+
+    for ws in workspaces:
+        owner = db.query(User).filter(User.id == ws.owner_user_id).first()
+        members = db.query(CompanyMember).filter(CompanyMember.company_id == ws.id).all()
+        member_ids = [m.user_id for m in members]
+        total_tokens = sum((m.tokens_used or 0) for m in members)
+
+        open_tickets = 0
+        if member_ids:
+            open_tickets = (
+                db.query(SupportTicket)
+                .filter(
+                    SupportTicket.user_id.in_(member_ids),
+                    SupportTicket.status.in_(["open", "in_progress"]),
+                )
+                .count()
+            )
+
+        tenant_ids = []
+        if member_ids:
+            tenants = db.query(GatewayTenant).filter(GatewayTenant.owner_user_id.in_(member_ids)).all()
+            tenant_ids = [t.id for t in tenants]
+
+        active_keys = 0
+        total_keys = 0
+        if tenant_ids:
+            total_keys = db.query(GatewayAPIKey).filter(GatewayAPIKey.tenant_id.in_(tenant_ids)).count()
+            active_keys = (
+                db.query(GatewayAPIKey)
+                .filter(GatewayAPIKey.tenant_id.in_(tenant_ids), GatewayAPIKey.is_revoked == False)
+                .count()
+            )
+
+        try:
+            allowed_models = json.loads(ws.allowed_models or "[]")
+        except Exception:
+            allowed_models = []
+
+        support_active = bool(ws.support_access_expires_at and ws.support_access_expires_at > now)
+
+        items.append({
+            "id": str(ws.id),
+            "name": ws.name,
+            "domain": ws.domain,
+            "plan": ws.plan,
+            "approval_status": ws.approval_status,
+            "seat_limit": ws.seat_limit,
+            "monthly_quota": ws.monthly_quota,
+            "allowed_models": allowed_models,
+            "account_manager_email": ws.account_manager_email,
+            "owner_email": owner.email if owner else None,
+            "owner_username": owner.username if owner else None,
+            "active_members": len(members),
+            "total_tokens_used": total_tokens,
+            "open_tickets": open_tickets,
+            "active_api_keys": active_keys,
+            "total_api_keys": total_keys,
+            "support_access_active": support_active,
+            "created_at": ws.created_at.isoformat() if ws.created_at else None,
+        })
+
+    return {"organizations": items, "total": len(items)}
+
+
+@router.patch("/organizations/{org_id}/assign-manager")
+async def update_organization_support(
+    org_id: str,
+    payload: AssignManagerPayload,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Assign a Prohori Admin technical account manager or adjust technical quotas."""
+    from app.models.company import CompanyWorkspace
+
+    ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.id == org_id).first()
+    if not ws:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    if payload.account_manager_email is not None:
+        ws.account_manager_email = payload.account_manager_email.strip() or None
+    if payload.monthly_quota is not None and payload.monthly_quota >= 1000:
+        ws.monthly_quota = payload.monthly_quota
+    if payload.seat_limit is not None and payload.seat_limit >= 1:
+        ws.seat_limit = payload.seat_limit
+
+    db.add(AuditEvent(
+        event_type="admin.organization.updated",
+        event_data={
+            "org_id": str(ws.id),
+            "org_name": ws.name,
+            "account_manager_email": ws.account_manager_email,
+            "updated_by": admin.email,
+        },
+        success=True,
+    ))
+    db.commit()
+    return {
+        "status": "updated",
+        "id": str(ws.id),
+        "account_manager_email": ws.account_manager_email,
+        "monthly_quota": ws.monthly_quota,
+        "seat_limit": ws.seat_limit,
+    }
+
+
+@router.get("/organizations/{org_id}/diagnostics")
+async def get_organization_diagnostics(
+    org_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Privacy-safe technical diagnostics for a client organization.
+    Returns API key health, request/verdict counts, and support tickets — NEVER raw prompts or chats."""
+    from app.models.company import CompanyWorkspace, CompanyMember
+    from app.models.product import SupportTicket
+
+    ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.id == org_id).first()
+    if not ws:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    members = db.query(CompanyMember).filter(CompanyMember.company_id == ws.id).all()
+    member_ids = [m.user_id for m in members]
+
+    tenants_data = []
+    total_gateway_requests = 0
+    if member_ids:
+        tenants = db.query(GatewayTenant).filter(GatewayTenant.owner_user_id.in_(member_ids)).all()
+        for t in tenants:
+            keys = db.query(GatewayAPIKey).filter(GatewayAPIKey.tenant_id == t.id).all()
+            usage_count = db.query(GatewayUsage).filter(GatewayUsage.tenant_id == t.id).count()
+            total_gateway_requests += usage_count
+            tenants_data.append({
+                "tenant_id": str(t.id),
+                "name": t.name,
+                "is_active": t.is_active,
+                "monthly_request_limit": t.monthly_request_limit,
+                "requests_used": usage_count,
+                "active_keys": sum(1 for k in keys if not k.is_revoked),
+                "revoked_keys": sum(1 for k in keys if k.is_revoked),
+            })
+
+    total_protected_requests = 0
+    blocked_requests = 0
+    if member_ids:
+        total_protected_requests = (
+            db.query(ProtectedRequest)
+            .filter(ProtectedRequest.user_id.in_(member_ids))
+            .count()
+        )
+        blocked_requests = (
+            db.query(ProtectedRequest)
+            .join(Verdict, Verdict.request_id == ProtectedRequest.id)
+            .filter(
+                ProtectedRequest.user_id.in_(member_ids),
+                Verdict.action.in_(["block", "blocked", "quarantine"]),
+            )
+            .count()
+        )
+
+    tickets = []
+    if member_ids:
+        raw_tickets = (
+            db.query(SupportTicket)
+            .filter(SupportTicket.user_id.in_(member_ids))
+            .order_by(SupportTicket.created_at.desc())
+            .limit(10)
+            .all()
+        )
+        for tk in raw_tickets:
+            tickets.append({
+                "id": str(tk.id),
+                "subject": tk.subject,
+                "category": tk.category,
+                "status": tk.status,
+                "created_at": tk.created_at.isoformat() if tk.created_at else None,
+            })
+
+    now = datetime.utcnow()
+    return {
+        "organization": {
+            "id": str(ws.id),
+            "name": ws.name,
+            "domain": ws.domain,
+            "plan": ws.plan,
+            "account_manager_email": ws.account_manager_email,
+            "support_access_active": bool(ws.support_access_expires_at and ws.support_access_expires_at > now),
+        },
+        "telemetry": {
+            "active_members": len(members),
+            "seat_limit": ws.seat_limit,
+            "total_tokens_used": sum((m.tokens_used or 0) for m in members),
+            "monthly_quota": ws.monthly_quota,
+            "total_protected_requests": total_protected_requests,
+            "blocked_requests": blocked_requests,
+            "total_gateway_requests": total_gateway_requests,
+        },
+        "gateway_tenants": tenants_data,
+        "recent_tickets": tickets,
+        "privacy_notice": "Control-plane diagnostics only. Private chats, prompts, and passwords are strictly isolated.",
+    }

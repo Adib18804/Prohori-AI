@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  Building2,
   DollarSign,
   KeyRound,
   LayoutGrid,
@@ -26,15 +27,16 @@ interface AdminSidebarProps {
 }
 
 const navItems = [
-  { to: '/admin', label: 'Dashboard', icon: LayoutGrid, end: true },
-  { to: '/admin/users', label: 'Users', icon: Users },
-  { to: '/admin/revenue', label: 'Revenue', icon: DollarSign },
-  { to: '/admin/requests', label: 'Requests', icon: Activity },
-  { to: '/admin/attacks', label: 'Attacks', icon: ShieldAlert },
-  { to: '/admin/system', label: 'System', icon: Server },
-  { to: '/admin/api-keys', label: 'API Keys', icon: KeyRound },
-  { to: '/admin/support', label: 'Support inbox', icon: LifeBuoy },
-  { to: '/admin/settings', label: 'Settings', icon: Settings },
+  { to: '/admin', label: 'Dashboard', icon: LayoutGrid, end: true, superAdminOnly: false },
+  { to: '/admin/organizations', label: 'Organizations', icon: Building2, superAdminOnly: false },
+  { to: '/admin/support', label: 'Support inbox', icon: LifeBuoy, superAdminOnly: false },
+  { to: '/admin/api-keys', label: 'API Keys', icon: KeyRound, superAdminOnly: false },
+  { to: '/admin/requests', label: 'Requests', icon: Activity, superAdminOnly: false },
+  { to: '/admin/attacks', label: 'Attacks', icon: ShieldAlert, superAdminOnly: false },
+  { to: '/admin/users', label: 'Users', icon: Users, superAdminOnly: false },
+  { to: '/admin/system', label: 'System', icon: Server, superAdminOnly: false },
+  { to: '/admin/revenue', label: 'Revenue', icon: DollarSign, superAdminOnly: true },
+  { to: '/admin/settings', label: 'Settings', icon: Settings, superAdminOnly: true },
 ];
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -51,12 +53,17 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     navigate('/login');
   };
 
+  const isSuperAdmin = user?.role === 'super_admin';
+  const visibleNavItems = navItems.filter((item) => !item.superAdminOnly || isSuperAdmin);
+
   const roleLabel =
     user?.role === 'super_admin'
       ? 'SUPER ADMIN'
-      : user?.role === 'admin'
-      ? 'ADMIN'
+      : user?.role === 'prohori_admin' || user?.role === 'admin'
+      ? 'PROHORI ADMIN'
       : (user?.role || 'ADMIN').toUpperCase();
+
+  const consoleSubtitle = isSuperAdmin ? 'Super Admin' : 'Technical Support';
 
   const initial = (user?.username || user?.email || 'A').charAt(0).toUpperCase();
 
@@ -64,10 +71,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1">
       {!isCollapsed && (
         <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-          Control Center
+          {isSuperAdmin ? 'Control Center' : 'Support Operations'}
         </div>
       )}
-      {navItems.map((item) => {
+      {visibleNavItems.map((item) => {
         const Icon = item.icon;
         return (
           <NavLink
@@ -172,7 +179,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         >
           {!collapsed && (
             <Link to="/admin" className="min-w-0">
-              <ProhoriBrand size="sm" subtitle="Admin console" />
+              <ProhoriBrand size="sm" subtitle={consoleSubtitle} />
             </Link>
           )}
           <button
@@ -204,7 +211,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           <aside className="relative w-64 max-w-[82vw] h-full bg-[#f3f2ee] border-r border-slate-200/80 flex flex-col shadow-xl z-10">
             <div className="h-16 flex items-center justify-between px-4 border-b border-slate-200/80">
               <Link to="/admin" onClick={onClose}>
-                <ProhoriBrand size="sm" subtitle="Admin console" />
+                <ProhoriBrand size="sm" subtitle={consoleSubtitle} />
               </Link>
               <button
                 type="button"

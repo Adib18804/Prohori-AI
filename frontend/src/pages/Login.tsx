@@ -129,7 +129,7 @@ export default function Login() {
       const safeRedirect = rawRedirect && rawRedirect.startsWith("/") ? rawRedirect : null;
       const redirectTo =
         safeRedirect ||
-        (normalizedRole === "superadmin" || normalizedRole === "admin"
+        (normalizedRole === "superadmin" || normalizedRole === "admin" || normalizedRole === "prohoriadmin"
           ? "/admin"
           : "/dashboard");
       navigate(redirectTo);

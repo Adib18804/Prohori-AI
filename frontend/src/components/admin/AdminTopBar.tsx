@@ -9,7 +9,8 @@ interface AdminTopBarProps {
 
 export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
   const location = useLocation();
-  const { isSuperAdmin } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
+  const isProhoriAdmin = user?.role === 'prohori_admin' || user?.role === 'admin';
   const [currentTime, setCurrentTime] = useState(new Date());
 
   useEffect(() => {
@@ -42,7 +43,9 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
 
       {/* Breadcrumb */}
       <div className="flex-1 min-w-0">
-        <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-teal-700">Control center</div>
+        <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-teal-700">
+          {isSuperAdmin ? 'Super Admin Control Center' : isProhoriAdmin ? 'Prohori Technical Support' : 'Control Center'}
+        </div>
         <h1 className="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-xl">
           {getBreadcrumb()}
         </h1>
@@ -76,8 +79,8 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
           <span className="absolute top-1 right-1 w-2 h-2 bg-[#EF4444] rounded-full"></span>
         </button>
 
-        {/* Back to Chat (hidden for super_admin) */}
-        {!isSuperAdmin && (
+        {/* Back to Chat (hidden for super_admin and prohori_admin) */}
+        {!isSuperAdmin && !isProhoriAdmin && (
           <Link
             to="/chat"
             className="hidden items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 sm:flex"
