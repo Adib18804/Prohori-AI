@@ -23,7 +23,6 @@ module.exports = {
       colors: {
         // Premium landing page color system
         'void': '#F3F4FB',
-        'base': '#F3F4FB',
         'elevated': '#EFF1FF',
         'border-subtle': '#E1E5F2',
         'border-strong': '#C9D1E8',
