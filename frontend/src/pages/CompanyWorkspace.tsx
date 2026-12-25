@@ -36,7 +36,6 @@ export default function CompanyWorkspace() {
   const [tab, setTab] = useState('Overview');
   const [name, setName] = useState('');
   const [domain, setDomain] = useState('');
-  const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'company_member' | 'company_admin'>('company_member');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -108,26 +107,25 @@ export default function CompanyWorkspace() {
     await loadWorkspace();
   };
 
-  const sendInvite = async (e: FormEvent) => {
+  const createJoinLink = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setNotice('');
-    const res = await fetch(`${API_BASE_URL}/company/invite`, {
+    const res = await fetch(`${API_BASE_URL}/company/join-link`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }),
+      body: JSON.stringify({ role: inviteRole }),
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(j.detail || 'Failed to send invitation.');
+      setError(j.detail || 'Failed to create join link.');
       return;
     }
     const joinLink =
       j.join_link || (j.token ? `${window.location.origin}/company-workspace?invite=${j.token}` : '');
     setLatestJoinLink(joinLink);
     setCopiedLatestLink(false);
-    setNotice(j.message || 'Invitation created.');
-    setInviteEmail('');
+    setNotice('Join link created! Share it with your team.');
     await loadWorkspace();
   };
 
@@ -405,16 +403,15 @@ export default function CompanyWorkspace() {
             {tab === 'Team' && (
               <section className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6">
                 <div>
-                  <h2 className="flex items-center gap-2 text-xl font-semibold"><MailPlus size={20} className="text-teal-700" /> Invite Team Member</h2>
-                  <p className="text-sm text-slate-600">Sends a real email invitation with a join link.</p>
+                  <h2 className="flex items-center gap-2 text-xl font-semibold"><MailPlus size={20} className="text-teal-700" /> Create Join Link</h2>
+                  <p className="text-sm text-slate-600">Generate a shareable workspace join link (WhatsApp / Slack / Teams). Users with matching domain can join in real time.</p>
                 </div>
-                <form onSubmit={sendInvite} className="grid gap-3 sm:grid-cols-3">
-                  <input required type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="colleague@company.com" className="rounded-xl border border-stone-300 bg-white p-3 text-sm sm:col-span-1" />
+                <form onSubmit={createJoinLink} className="grid gap-3 sm:grid-cols-2">
                   <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as 'company_member' | 'company_admin')} className="rounded-xl border border-stone-300 bg-white p-3 text-sm">
                     <option value="company_member">Company Member</option>
                     <option value="company_admin">Company Admin</option>
                   </select>
-                  <button className={button}>Send Email Invite</button>
+                  <button className={button}>Create Join Link</button>
                 </form>
             {latestJoinLink && (
               <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/70 p-3">

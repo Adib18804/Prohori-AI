@@ -199,6 +199,59 @@ async def create_company_workspace(
     return {"id": str(ws.id), "name": ws.name, "plan": ws.plan, "role": current_user.role}
 
 
+class CreateJoinLinkRequest(BaseModel):
+    role: str = "company_member"
+
+
+@router.post("/join-link")
+async def create_workspace_join_link(
+    payload: CreateJoinLinkRequest,
+    http_request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Generate a shareable workspace join link without requiring an email."""
+    ws = _get_user_workspace(db, current_user)
+    if not ws:
+        raise HTTPException(status_code=404, detail="Create a company workspace first.")
+
+    membership = (
+        db.query(CompanyMember)
+        .filter(CompanyMember.company_id == ws.id, CompanyMember.user_id == current_user.id)
+        .first()
+    )
+    is_privileged = current_user.role in ("super_admin", "admin", "company_admin", "client_admin") or (
+        membership and membership.role == "company_admin"
+    )
+    if not is_privileged:
+        raise HTTPException(status_code=403, detail="Only a Company Admin can create join links.")
+
+    token = secrets.token_urlsafe(24)
+    ws_domain = _normalize_domain(ws.domain) or "workspace.local"
+    role = payload.role if payload.role in ("company_admin", "company_member") else "company_member"
+    invite = CompanyInvite(
+        company_id=ws.id,
+        email=f"join-link-{token[:8]}@{ws_domain}",
+        role=role,
+        token=token,
+        invited_by_id=current_user.id,
+    )
+    db.add(invite)
+    db.commit()
+
+    settings = get_settings()
+    origin = http_request.headers.get("origin") or settings.frontend_url
+    join_link = f"{origin.rstrip('/')}/company-workspace?invite={token}"
+    return {
+        "message": "Join link created.",
+        "invite_id": str(invite.id),
+        "token": token,
+        "join_link": join_link,
+        "role": role,
+        "status": "pending",
+    }
+
+
 @router.post("/invite")
 async def invite_company_member(
     payload: InviteMemberRequest,
