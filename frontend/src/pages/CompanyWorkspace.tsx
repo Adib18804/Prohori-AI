@@ -397,8 +397,11 @@ export default function CompanyWorkspace() {
                 <button onClick={() => setTab('Team')} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-white p-5 text-left shadow-sm">
                   <span className="grid h-11 w-11 place-items-center rounded-xl bg-teal-50 text-teal-700"><Users size={22} /></span>
                   <span className="flex-1">
-                    <strong className="block">Team & Invitations</strong>
-                    <span className="text-sm text-slate-600">{data.members.length} active members · {data.invites.filter((i) => i.status === 'pending').length} pending</span>
+                    <strong className="block">{isCompanyAdmin ? 'Team & Invitations' : 'Team Members'}</strong>
+                    <span className="text-sm text-slate-600">
+                      {data.members.length} active members
+                      {isCompanyAdmin ? ` · ${data.invites.filter((i) => i.status === 'pending').length} pending` : ''}
+                    </span>
                   </span>
                   <ArrowRight size={17} className="text-teal-700" />
                 </button>
