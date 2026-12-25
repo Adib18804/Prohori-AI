@@ -28,7 +28,37 @@ export default function Chat() {
   const { conversations, activeId, createConversation, selectConversation } = useConversations();
   const { messages, isLoading, debate, trustStatus, sendMessage, clearTrustStatus } = useChat(activeId);
   const [showConvList, setShowConvList] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('prohori_chat_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [showDebatePanel, setShowDebatePanel] = useState(true);
+
+  const toggleSidebarCollapse = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('prohori_chat_sidebar_collapsed', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        toggleSidebarCollapse();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const [showMobileAnalysis, setShowMobileAnalysis] = useState(false);
   const [accountStatus, setAccountStatus] = useState<{ warnings_count: number; banned_until: string | null; ban_reason: string | null } | null>(null);
 
@@ -101,11 +131,15 @@ export default function Chat() {
     <div className="relative flex h-full min-h-0 min-w-0 overflow-hidden bg-[#fbfaf8]">
       {/* Conversation List */}
       <div
-        className={`fixed bottom-0 left-0 top-14 z-50 w-72 max-w-[88vw] transition-transform duration-200 md:top-0 lg:relative lg:z-0 lg:h-full lg:w-72 lg:shrink-0 lg:max-w-none lg:translate-x-0 xl:w-80 ${showConvList ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} lg:block`}
+        className={`fixed bottom-0 left-0 top-14 z-50 w-72 max-w-[88vw] transition-all duration-200 md:top-0 lg:relative lg:z-0 lg:h-full lg:shrink-0 lg:max-w-none lg:translate-x-0 ${
+          isSidebarCollapsed ? 'lg:w-16 xl:w-16' : 'lg:w-72 xl:w-80'
+        } ${showConvList ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} lg:block`}
       >
         <ConversationList
           conversations={conversations}
           activeId={activeId}
+          collapsed={isSidebarCollapsed}
+          onToggleCollapse={toggleSidebarCollapse}
           onSelect={(id) => {
             selectConversation(id);
             setShowConvList(false);

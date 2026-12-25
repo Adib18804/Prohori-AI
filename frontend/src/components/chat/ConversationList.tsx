@@ -1,6 +1,6 @@
-import { ChevronUp, MessagesSquare, Plus, MoreHorizontal, Sparkles } from 'lucide-react';
+import { ChevronUp, MessagesSquare, Plus, MoreHorizontal, Sparkles, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { ProhoriBrand } from '@/components/brand/ProhoriBrand';
+import { ProhoriBrand, ProhoriMark } from '@/components/brand/ProhoriBrand';
 
 interface Conversation {
   id: string;
@@ -13,21 +13,97 @@ interface Conversation {
 interface ConversationListProps {
   conversations: Conversation[];
   activeId?: string;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   onSelect: (id: string) => void;
   onNewChat: () => void;
   onProfileClick: () => void;
 }
 
-export default function ConversationList({ conversations, activeId, onSelect, onNewChat, onProfileClick }: ConversationListProps) {
+export default function ConversationList({
+  conversations,
+  activeId,
+  collapsed = false,
+  onToggleCollapse,
+  onSelect,
+  onNewChat,
+  onProfileClick,
+}: ConversationListProps) {
   const { user } = useAuth();
   const displayName = user?.username || 'Account';
   const roleName = user?.role?.replace('_', ' ') || 'Member';
+
+  if (collapsed) {
+    return (
+      <aside className="chat-history-pane hidden h-full min-h-0 w-full flex-col items-center border-r border-stone-200 bg-[#f1f0ec] py-3 text-slate-900 lg:flex">
+        <div className="flex h-12 w-full items-center justify-center">
+          <ProhoriMark size="md" />
+        </div>
+
+        <div className="mt-2 flex flex-col items-center gap-2 border-b border-stone-200 pb-3">
+          {onToggleCollapse && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              title="Expand sidebar (Ctrl+B)"
+              aria-label="Expand sidebar"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onNewChat}
+            title="New chat"
+            aria-label="New chat"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            title="Recent chats"
+            aria-label="Show recent chats"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e5e4df] text-slate-700 transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+          >
+            <MessagesSquare className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-auto pt-2">
+          <button
+            type="button"
+            onClick={onProfileClick}
+            title={`${displayName} · Open navigation`}
+            aria-label="Open profile and navigation"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white shadow-sm transition hover:ring-2 hover:ring-teal-600 hover:ring-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+          >
+            {displayName.slice(0, 2).toUpperCase()}
+          </button>
+        </div>
+      </aside>
+    );
+  }
 
   return (
     <aside className="chat-history-pane flex h-full min-h-0 w-full flex-col border-r border-stone-200 bg-[#f1f0ec] text-slate-900">
       <div className="flex h-[4.5rem] shrink-0 items-center justify-between border-b border-stone-200 px-4">
         <ProhoriBrand size="md" subtitle="Security workspace" />
-        <span className="ml-2 hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 sm:grid" aria-hidden="true"><MessagesSquare className="h-4 w-4" /></span>
+        {onToggleCollapse ? (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            title="Collapse sidebar (Ctrl+B)"
+            aria-label="Collapse sidebar"
+            className="ml-2 hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 lg:grid"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        ) : (
+          <span className="ml-2 hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 sm:grid" aria-hidden="true"><MessagesSquare className="h-4 w-4" /></span>
+        )}
       </div>
 
       <div className="shrink-0 space-y-2 border-b border-stone-200 px-3 py-3">

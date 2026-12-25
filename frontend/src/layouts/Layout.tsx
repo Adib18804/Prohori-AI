@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { ShieldCheck, LayoutDashboard, AlertTriangle, Settings, LogOut, MessagesSquare, Menu, X, User, Bell, CreditCard, Code2, LifeBuoy, BookOpen, Sparkles, Building2 } from 'lucide-react';
+import { ShieldCheck, LayoutDashboard, AlertTriangle, Settings, LogOut, MessagesSquare, Menu, X, User, CreditCard, Code2, LifeBuoy, BookOpen, Sparkles, Building2, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { WorkspaceNavigationContext } from '@/contexts/WorkspaceNavigationContext';
 import { ProhoriBrand, ProhoriMark } from '@/components/brand/ProhoriBrand';
@@ -12,34 +12,55 @@ export default function Layout() {
   const { isAuthenticated, isAdmin, isSuperAdmin, logout, user } = useAuth();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const isChatRoute = location.pathname === '/chat';
 
-  useEffect(() => setMenuOpen(false), [location.pathname]);
   useEffect(() => {
-    if (!menuOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
+    setMenuOpen(false);
+    setProfileMenuOpen(false);
+  }, [location.pathname]);
+  useEffect(() => {
+    if (!menuOpen && !profileMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        setProfileMenuOpen(false);
+      }
+    };
+    const onClickOutside = (event: MouseEvent) => {
+      if (profileMenuOpen && profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
+    document.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onClickOutside);
+    };
+  }, [menuOpen, profileMenuOpen]);
 
   if (!isAuthenticated) return <Navigate to="/login" />;
 
   const canViewDeveloperPortal = isAdmin || isSuperAdmin || user?.role === 'developer';
 
   const navigation = [
-    { name: 'Getting started', href: '/getting-started', icon: Sparkles },
-    { name: 'Company workspace preview', href: '/company-workspace', icon: Building2 },
     { name: 'Protected Chat', href: '/chat', icon: MessagesSquare },
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Profile', href: '/profile', icon: User },
-    { name: 'Settings', href: '/settings', icon: Settings },
-    { name: 'Notifications', href: '/notifications', icon: Bell },
-    { name: 'Usage & billing', href: '/billing', icon: CreditCard },
+    { name: 'Company workspace', href: '/company-workspace', icon: Building2 },
     { name: 'Developer portal', href: '/developers', icon: Code2, developerOnly: true },
-    { name: 'Support center', href: '/support', icon: LifeBuoy },
-    { name: 'Help center', href: '/help', icon: BookOpen },
     { name: 'Incidents', href: '/incidents', icon: AlertTriangle, adminOnly: true },
     { name: 'Admin Panel', href: '/admin', icon: ShieldCheck, superAdminOnly: true },
+  ];
+
+  const profileMenuItems = [
+    { name: 'Profile', href: '/profile', icon: User },
+    { name: 'Settings', href: '/settings', icon: Settings },
+    { name: 'Usage & billing', href: '/billing', icon: CreditCard },
+    { name: 'Getting started', href: '/getting-started', icon: Sparkles },
+    { name: 'Help center', href: '/help', icon: BookOpen },
+    { name: 'Support center', href: '/support', icon: LifeBuoy },
   ];
   const isActive = (href: string) => href === '/chat'
     ? location.pathname === '/chat' || location.pathname === '/protected-chat'
@@ -69,12 +90,61 @@ export default function Layout() {
           </Link>;
         })}
       </nav>
-      <div className="border-t border-stone-200 p-3">
-        <div className="mb-2 flex items-center gap-2.5 px-1">
+      <div ref={profileMenuRef} className="relative border-t border-stone-200 p-3">
+        {profileMenuOpen && (
+          <div
+            role="menu"
+            aria-label="Account and support menu"
+            className="absolute bottom-full left-3 right-3 z-20 mb-2 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-xl"
+          >
+            {profileMenuItems.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.href);
+              return (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  role="menuitem"
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    setMenuOpen(false);
+                  }}
+                  className={cn(
+                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                    active ? 'bg-teal-50 text-teal-900' : 'text-slate-700 hover:bg-stone-100 hover:text-slate-950',
+                  )}
+                >
+                  <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-teal-700' : 'text-slate-400')} />
+                  <span>{item.name}</span>
+                </Link>
+              );
+            })}
+            <div className="my-1 border-t border-stone-100" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={logout}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span>Logout</span>
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setProfileMenuOpen((prev) => !prev)}
+          aria-expanded={profileMenuOpen}
+          aria-haspopup="menu"
+          className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition hover:bg-white"
+        >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">{user?.username?.[0]?.toUpperCase() || 'U'}</div>
-          <div className="min-w-0"><p className="truncate text-sm font-medium text-slate-900">{user?.username}</p><p className="text-[11px] capitalize text-slate-500">{user?.role?.replace('_', ' ')}</p></div>
-        </div>
-        <button type="button" onClick={logout} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700" aria-label="Logout"><LogOut className="h-4 w-4" /> Logout</button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-slate-900">{user?.username}</p>
+            <p className="text-[11px] capitalize text-slate-500">{user?.role?.replace('_', ' ')}</p>
+          </div>
+          <ChevronUp className={cn('h-4 w-4 shrink-0 text-slate-400 transition-transform', profileMenuOpen && 'rotate-180')} />
+        </button>
       </div>
     </aside>
   );
