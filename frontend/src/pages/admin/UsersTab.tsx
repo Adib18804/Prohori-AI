@@ -466,7 +466,7 @@ export default function UsersTab() {
   const fetchPendingAdmins = useCallback(async () => {
     if (!token || authUser?.role !== 'super_admin') return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/admin/pending-admins`, {
+      const res = await fetch(`${API_BASE_URL}/admin/pending-admins`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -481,7 +481,7 @@ export default function UsersTab() {
   const handleApproval = async (userId: string, action: 'approve' | 'reject') => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/admin/pending-admins/${userId}/${action}`, {
+      const res = await fetch(`${API_BASE_URL}/admin/pending-admins/${userId}/${action}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -500,7 +500,7 @@ export default function UsersTab() {
   const handleRoleChange = async (userId: string, newRole: string) => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/admin/users/${userId}/role`, {
+      const res = await fetch(`${API_BASE_URL}/admin/users/${userId}/role`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ role: newRole }),
@@ -509,7 +509,8 @@ export default function UsersTab() {
         addToast('success', `Role updated to ${newRole.replace('_', ' ')}`);
         void fetchUsers();
       } else {
-        addToast('error', 'Failed to update user role');
+        const err = await res.json().catch(() => ({}));
+        addToast('error', err.detail || 'Failed to update user role');
       }
     } catch {
       addToast('error', 'Network error');
