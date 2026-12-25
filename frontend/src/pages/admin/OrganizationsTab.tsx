@@ -180,18 +180,18 @@ export default function OrganizationsTab() {
   const totalActiveKeys = orgs.reduce((sum, o) => sum + (o.active_api_keys || 0), 0);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-teal-700">
-            Client Operations · Control Plane
+            Client Operations
           </div>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-            Client Organizations &amp; Diagnostics
+            Client Organizations
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Monitor client workspace health, assign technical support owners, and inspect privacy-safe API telemetry.
+            Monitor workspace health, assign support managers, and view privacy-safe API telemetry.
           </p>
         </div>
 
@@ -206,10 +206,10 @@ export default function OrganizationsTab() {
       </div>
 
       {/* Privacy Notice */}
-      <div className="flex items-start gap-3 rounded-2xl border border-teal-200/80 bg-teal-50/70 px-4 py-3 text-sm text-teal-900">
+      <div className="flex items-start gap-3 rounded-2xl border border-teal-200/80 bg-teal-50/70 px-4 py-3 text-sm leading-relaxed text-teal-900">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" />
         <div>
-          <span className="font-semibold">Zero-Access Client Privacy:</span> Prohori Admins can inspect API key health, quotas, and support tickets, but private client chats and raw user prompts remain strictly isolated inside each organization&apos;s workspace.
+          <span className="font-semibold">Zero-Access Privacy:</span> You can inspect API health, quotas, and support tickets. Private client chats and prompts stay strictly isolated inside each organization.
         </div>
       </div>
 
@@ -228,14 +228,14 @@ export default function OrganizationsTab() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Client Organizations</span>
+            <span>Organizations</span>
             <Building2 className="h-4 w-4 text-teal-700" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{orgs.length}</div>
         </div>
         <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Total Org Members</span>
+            <span>Total Members</span>
             <Users className="h-4 w-4 text-teal-700" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{totalMembers}</div>
@@ -249,7 +249,7 @@ export default function OrganizationsTab() {
         </div>
         <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Open Client Tickets</span>
+            <span>Open Tickets</span>
             <LifeBuoy className="h-4 w-4 text-amber-600" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{totalOpenTickets}</div>
@@ -270,7 +270,7 @@ export default function OrganizationsTab() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search organization by name or domain (e.g. diu.edu.bd)..."
+            placeholder="Search by organization name or domain (e.g. diu.edu.bd)..."
             className="w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15"
           />
         </div>
@@ -285,7 +285,7 @@ export default function OrganizationsTab() {
       {/* Organizations Table / List */}
       <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xs">
         {loading ? (
-          <div className="p-10 text-center text-sm text-slate-500">Loading client organizations...</div>
+          <div className="p-10 text-center text-sm text-slate-500">Loading organizations...</div>
         ) : orgs.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500">
             No client organizations found yet.
@@ -296,10 +296,10 @@ export default function OrganizationsTab() {
               <thead className="bg-[#f7f6f2] text-xs font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Organization</th>
-                  <th className="px-4 py-3">Client Admin</th>
-                  <th className="px-4 py-3">Members &amp; Keys</th>
-                  <th className="px-4 py-3">Technical Manager</th>
-                  <th className="px-4 py-3">Support</th>
+                  <th className="px-4 py-3">Admin</th>
+                  <th className="px-4 py-3">Seats &amp; API Keys</th>
+                  <th className="px-4 py-3">Support Manager</th>
+                  <th className="px-4 py-3">Tickets</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -309,7 +309,7 @@ export default function OrganizationsTab() {
                     <td className="px-4 py-3.5">
                       <div className="font-semibold text-slate-900">{org.name}</div>
                       <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
-                        <span>{org.domain || 'No domain set'}</span>
+                        <span>{org.domain || 'No domain'}</span>
                         <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
                           {org.plan}
                         </span>
@@ -324,7 +324,7 @@ export default function OrganizationsTab() {
                         <span className="font-semibold text-slate-900">{org.active_members}</span> / {org.seat_limit} seats
                       </div>
                       <div className="mt-0.5">
-                        <span className="font-semibold text-slate-900">{org.active_api_keys}</span> active API keys
+                        <span className="font-semibold text-slate-900">{org.active_api_keys}</span> active keys
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-xs">
@@ -334,7 +334,7 @@ export default function OrganizationsTab() {
                           {org.account_manager_email}
                         </span>
                       ) : (
-                        <span className="text-slate-400">Unassigned</span>
+                        <span className="text-slate-400">Not assigned</span>
                       )}
                     </td>
                     <td className="px-4 py-3.5 text-xs">
@@ -347,7 +347,7 @@ export default function OrganizationsTab() {
                           {org.open_tickets} open
                         </Link>
                       ) : (
-                        <span className="text-slate-400">No open tickets</span>
+                        <span className="text-slate-400">None</span>
                       )}
                     </td>
                     <td className="px-4 py-3.5 text-right">
