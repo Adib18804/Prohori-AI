@@ -2,17 +2,20 @@
 Authentication API endpoints
 """
 
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime, timedelta, timezone
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr
 import structlog
 
+from app.config import get_settings
 from app.database import get_db
 from app.models import AuditEvent, User
 from app.models.product import ProductNotification
 from app.api.deps import get_current_user_allow_suspended
 from app.services.auth_service import AuthService
+from app.services.email_service import send_email
 
 logger = structlog.get_logger(__name__)
 router = APIRouter()
@@ -107,6 +110,122 @@ async def register(request: RegisterRequest, db: Session = Depends(get_db)):
     }
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+
+@router.post("/forgot-password")
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+):
+    """Send a password reset link if the email belongs to an existing account."""
+    settings = get_settings()
+    user = db.query(User).filter(User.email == payload.email).first()
+
+    if user:
+        expire = datetime.utcnow() + timedelta(minutes=15)
+        reset_token = jwt.encode(
+            {
+                "sub": str(user.id),
+                "purpose": "password_reset",
+                "exp": expire,
+                "iat": datetime.utcnow(),
+            },
+            settings.jwt_secret,
+            algorithm=settings.jwt_algorithm,
+        )
+        origin = http_request.headers.get("origin") or settings.frontend_url
+        reset_link = f"{origin.rstrip('/')}/reset-password?token={reset_token}"
+
+        subject = "Reset your Prohori AI password"
+        body_text = (
+            f"Hello {user.username},\n\n"
+            f"We received a request to reset your Prohori AI password.\n"
+            f"Click the link below to set a new password (valid for 15 minutes):\n\n"
+            f"{reset_link}\n\n"
+            f"If you did not request this, you can safely ignore this email.\n\n"
+            f"— Prohori AI Security Team"
+        )
+        body_html = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
+          <h2 style="margin: 0 0 12px; color: #0f766e;">Reset your Prohori AI password</h2>
+          <p style="margin: 0 0 16px; line-height: 1.6;">Hello <strong>{user.username}</strong>,</p>
+          <p style="margin: 0 0 20px; line-height: 1.6;">
+            We received a request to reset your Prohori AI password. Click the button below to set a new password.
+            This link expires in <strong>15 minutes</strong>.
+          </p>
+          <p style="margin: 0 0 24px;">
+            <a href="{reset_link}" style="display: inline-block; background: #0f766e; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
+              Reset Password
+            </a>
+          </p>
+          <p style="margin: 0 0 8px; font-size: 13px; color: #475569;">
+            If you did not request this, you can safely ignore this email.
+          </p>
+          <p style="margin: 0; font-size: 12px; color: #94a3b8;">Prohori AI Security Gateway</p>
+        </div>
+        """
+        sent = send_email(user.email, subject, body_text, body_html)
+        if not sent:
+            logger.warning("Password reset email could not be sent", user_id=str(user.id))
+
+    return {
+        "message": "If an account with that email exists, a password reset link has been sent."
+    }
+
+
+@router.post("/reset-password")
+async def reset_password(
+    payload: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    """Validate a password reset token and update the user's password."""
+    if len(payload.new_password) < 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 6 characters long.",
+        )
+
+    settings = get_settings()
+    try:
+        decoded = jwt.decode(
+            payload.token,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+        )
+    except JWTError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset link.",
+        )
+
+    if decoded.get("purpose") != "password_reset" or not decoded.get("sub"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid password reset token.",
+        )
+
+    user = db.query(User).filter(User.id == decoded["sub"]).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Account not found.",
+        )
+
+    user.password_hash = AuthService.get_password_hash(payload.new_password)
+    db.commit()
+    logger.info("Password reset completed", user_id=str(user.id))
+
+    return {"message": "Password has been reset successfully. You can now sign in."}
+
+
 @router.post("/login", response_model=TokenResponse)
 async def login(request: LoginRequest, db: Session = Depends(get_db)):
     """
@@ -186,3 +305,119 @@ async def login(request: LoginRequest, db: Session = Depends(get_db)):
             "is_active": user.is_active
         }
     }
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+
+@router.post("/forgot-password")
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+):
+    """Send a password reset link if the email belongs to an existing account."""
+    settings = get_settings()
+    user = db.query(User).filter(User.email == payload.email).first()
+
+    if user:
+        expire = datetime.utcnow() + timedelta(minutes=15)
+        reset_token = jwt.encode(
+            {
+                "sub": str(user.id),
+                "purpose": "password_reset",
+                "exp": expire,
+                "iat": datetime.utcnow(),
+            },
+            settings.jwt_secret,
+            algorithm=settings.jwt_algorithm,
+        )
+        origin = http_request.headers.get("origin") or settings.frontend_url
+        reset_link = f"{origin.rstrip('/')}/reset-password?token={reset_token}"
+
+        subject = "Reset your Prohori AI password"
+        body_text = (
+            f"Hello {user.username},\n\n"
+            f"We received a request to reset your Prohori AI password.\n"
+            f"Click the link below to set a new password (valid for 15 minutes):\n\n"
+            f"{reset_link}\n\n"
+            f"If you did not request this, you can safely ignore this email.\n\n"
+            f"— Prohori AI Security Team"
+        )
+        body_html = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
+          <h2 style="margin: 0 0 12px; color: #0f766e;">Reset your Prohori AI password</h2>
+          <p style="margin: 0 0 16px; line-height: 1.6;">Hello <strong>{user.username}</strong>,</p>
+          <p style="margin: 0 0 20px; line-height: 1.6;">
+            We received a request to reset your Prohori AI password. Click the button below to set a new password.
+            This link expires in <strong>15 minutes</strong>.
+          </p>
+          <p style="margin: 0 0 24px;">
+            <a href="{reset_link}" style="display: inline-block; background: #0f766e; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
+              Reset Password
+            </a>
+          </p>
+          <p style="margin: 0 0 8px; font-size: 13px; color: #475569;">
+            If you did not request this, you can safely ignore this email.
+          </p>
+          <p style="margin: 0; font-size: 12px; color: #94a3b8;">Prohori AI Security Gateway</p>
+        </div>
+        """
+        sent = send_email(user.email, subject, body_text, body_html)
+        if not sent:
+            logger.warning("Password reset email could not be sent", user_id=str(user.id))
+
+    return {
+        "message": "If an account with that email exists, a password reset link has been sent."
+    }
+
+
+@router.post("/reset-password")
+async def reset_password(
+    payload: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    """Validate a password reset token and update the user's password."""
+    if len(payload.new_password) < 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 6 characters long.",
+        )
+
+    settings = get_settings()
+    try:
+        decoded = jwt.decode(
+            payload.token,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+        )
+    except JWTError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset link.",
+        )
+
+    if decoded.get("purpose") != "password_reset" or not decoded.get("sub"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid password reset token.",
+        )
+
+    user = db.query(User).filter(User.id == decoded["sub"]).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Account not found.",
+        )
+
+    user.password_hash = AuthService.get_password_hash(payload.new_password)
+    db.commit()
+    logger.info("Password reset completed", user_id=str(user.id))
+
+    return {"message": "Password has been reset successfully. You can now sign in."}

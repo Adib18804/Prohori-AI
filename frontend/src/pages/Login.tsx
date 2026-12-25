@@ -9,6 +9,7 @@ import { Input, Label } from "@/components/ui/Input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
 import { cn } from "@/lib/utils";
 import { ProhoriBrand } from "@/components/brand/ProhoriBrand";
+import { API_BASE_URL } from "@/config/api";
 
 const highlights = [
   {
@@ -42,7 +43,37 @@ export default function Login() {
   const notice = (location.state as { notice?: string } | null)?.notice;
   const [loading, setLoading] = useState(false);
   const [showPasswordHelp, setShowPasswordHelp] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetMessage, setResetMessage] = useState("");
+  const [resetError, setResetError] = useState("");
   const reduceMotion = useReducedMotion();
+
+  const handlePasswordResetRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetError("");
+    setResetMessage("");
+    setResetLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: resetEmail.trim() }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.detail || "Could not send password reset email.");
+      }
+      setResetMessage(
+        data?.message ||
+          "If an account with that email exists, a password reset link has been sent."
+      );
+    } catch (err: any) {
+      setResetError(err?.message || "Could not send password reset email.");
+    } finally {
+      setResetLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -264,24 +295,73 @@ export default function Login() {
         </motion.div>
       </div>
 
-      <Dialog open={showPasswordHelp} onOpenChange={setShowPasswordHelp}>
+      <Dialog
+        open={showPasswordHelp}
+        onOpenChange={(open) => {
+          setShowPasswordHelp(open);
+          if (open) {
+            setResetEmail(email);
+            setResetError("");
+            setResetMessage("");
+          }
+        }}
+      >
         <DialogContent className="max-w-md rounded-2xl border-indigo-100 bg-white p-6 shadow-2xl">
           <DialogHeader className="pr-8 text-left">
             <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
               <KeyRound className="h-5 w-5" />
             </div>
             <DialogTitle className="text-xl font-extrabold text-slate-900">Password recovery</DialogTitle>
-            <DialogDescription className="pt-2 text-sm leading-6 text-slate-600">
-              Password reset is not configured in this app yet. Please contact your Prohori administrator to restore access.
+            <DialogDescription className="pt-1 text-sm leading-6 text-slate-600">
+              Enter your account email and we&apos;ll send you a secure link to reset your password.
             </DialogDescription>
           </DialogHeader>
-          <button
-            type="button"
-            onClick={() => setShowPasswordHelp(false)}
-            className="mt-2 min-h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
-          >
-            Back to sign in
-          </button>
+
+          <form onSubmit={handlePasswordResetRequest} className="mt-2 space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="reset-email" className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Email address
+              </Label>
+              <Input
+                id="reset-email"
+                type="email"
+                required
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                placeholder="you@company.com"
+                className="h-11 rounded-xl border-slate-200"
+              />
+            </div>
+
+            {resetError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+                {resetError}
+              </div>
+            )}
+
+            {resetMessage && (
+              <div className="rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-sm text-teal-800">
+                {resetMessage}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                type="submit"
+                disabled={resetLoading || !resetEmail.trim()}
+                className="min-h-11 flex-1 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
+              >
+                {resetLoading ? "Sending link..." : "Send reset link"}
+              </Button>
+              <button
+                type="button"
+                onClick={() => setShowPasswordHelp(false)}
+                className="min-h-11 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

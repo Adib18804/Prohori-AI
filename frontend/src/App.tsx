@@ -14,6 +14,7 @@ import Settings from '@/pages/Settings';
 import Profile from '@/pages/Profile';
 import DebateTranscriptPage from '@/pages/DebateTranscript';
 import Login from '@/pages/Login';
+import ResetPassword from '@/pages/ResetPassword';
 import Chat from '@/pages/Chat';
 import Pricing from '@/pages/Pricing';
 import Billing from '@/pages/Billing';
@@ -67,6 +68,7 @@ function App() {
               {/* Public Landing Page */}
               <Route path="/" element={<LandingOrDashboard />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsOfService />} />
               <Route path="/security" element={<SecurityOverview />} />

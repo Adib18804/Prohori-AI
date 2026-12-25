@@ -95,6 +95,7 @@ class Settings(BaseSettings):
     vector_dimension: int = 1536
 
     # SMTP Email Configuration (Gmail / Standard SMTP)
+    frontend_url: str = "https://prohori-ai.pages.dev"
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
     smtp_user: Optional[str] = None
