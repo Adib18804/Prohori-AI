@@ -1,6 +1,7 @@
-import { ChevronUp, MessagesSquare, Plus, MoreHorizontal, Sparkles, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ChevronUp, MessagesSquare, Plus, MoreHorizontal, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { ProhoriBrand, ProhoriMark } from '@/components/brand/ProhoriBrand';
+import NotificationBell from '@/components/NotificationBell';
 
 interface Conversation {
   id: string;
@@ -72,13 +73,14 @@ export default function ConversationList({
           </button>
         </div>
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto flex flex-col items-center gap-2 pt-2">
+          <NotificationBell placement="right" />
           <button
             type="button"
             onClick={onProfileClick}
             title={`${displayName} · Open navigation`}
             aria-label="Open profile and navigation"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white shadow-sm transition hover:ring-2 hover:ring-teal-600 hover:ring-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white shadow-sm transition hover:ring-2 hover:ring-teal-600 hover:ring-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
           >
             {displayName.slice(0, 2).toUpperCase()}
           </button>
@@ -88,9 +90,9 @@ export default function ConversationList({
   }
 
   return (
-    <aside className="chat-history-pane flex h-full min-h-0 w-full flex-col border-r border-stone-200 bg-[#f1f0ec] text-slate-900">
-      <div className="flex h-[4.5rem] shrink-0 items-center justify-between border-b border-stone-200 px-4">
-        <ProhoriBrand size="md" subtitle="Security workspace" />
+    <aside className="chat-history-pane flex h-full min-h-0 w-full flex-col border-r border-stone-200/80 bg-[#f3f2ee] text-slate-900">
+      <div className="flex h-14 shrink-0 items-center justify-between px-3.5">
+        <ProhoriBrand size="sm" subtitle="Security workspace" />
         {onToggleCollapse ? (
           <button
             type="button"
@@ -106,19 +108,28 @@ export default function ConversationList({
         )}
       </div>
 
-      <div className="shrink-0 space-y-2 border-b border-stone-200 px-3 py-3">
-        <button type="button" onClick={onNewChat} className="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-teal-700 px-3 text-left text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2">
-          <Plus className="h-4 w-4" />New chat
+      <div className="shrink-0 space-y-0.5 px-2.5 pb-2">
+        <button
+          type="button"
+          onClick={onNewChat}
+          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-slate-800 transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+        >
+          <Plus className="h-4 w-4 text-teal-700" />
+          <span>New chat</span>
         </button>
-        <div aria-current="page" className="flex min-h-11 items-center gap-3 rounded-xl bg-[#e5e4df] px-3 text-sm font-semibold text-slate-900">
-          <MessagesSquare className="h-4 w-4 text-slate-700" /> Chats
+        <div
+          aria-current="page"
+          className="flex h-9 items-center gap-2.5 rounded-lg bg-stone-200/60 px-2.5 text-sm font-medium text-slate-900"
+        >
+          <MessagesSquare className="h-4 w-4 text-slate-600" />
+          <span>Chats</span>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-4">
-        <div className="mb-2 flex items-center justify-between px-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Recent chats</h2>
-          <span className="flex items-center gap-1 text-[11px] text-slate-400"><Sparkles className="h-3 w-3" />{conversations.length || ''}</span>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2">
+        <div className="mb-1.5 flex items-center justify-between px-2.5">
+          <h2 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Recent</h2>
+          <span className="text-[10px] text-slate-400">{conversations.length || ''}</span>
         </div>
         {conversations.length === 0 ? (
           <div className="px-3 py-4 text-sm text-slate-500">Your conversations will appear here.</div>
@@ -150,13 +161,9 @@ export default function ConversationList({
                     <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
                     <div className="space-y-1">
                       {items.map((conv) => (
-                        <button key={conv.id} type="button" onClick={() => onSelect(conv.id)} aria-current={activeId === conv.id ? 'true' : undefined} className={`group w-full rounded-2xl border px-3 py-3 text-left transition-all duration-200 ${activeId === conv.id ? 'border-stone-200 bg-white shadow-sm' : 'border-transparent hover:border-stone-200 hover:bg-white/70'}`}>
-                          <div className="flex items-center gap-2">
-                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">{conv.name}</span>
-                            <MoreHorizontal className="h-4 w-4 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100" />
-                          </div>
-                          {conv.lastMessage && <p className="mt-1 truncate text-xs text-slate-500">{conv.lastMessage}</p>}
-                          {conv.timestamp && <p className="mt-1 text-[11px] text-slate-400">{conv.timestamp}</p>}
+                        <button key={conv.id} type="button" onClick={() => onSelect(conv.id)} aria-current={activeId === conv.id ? 'true' : undefined} className={`group flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors ${activeId === conv.id ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-700 hover:bg-white/70 hover:text-slate-950'}`}>
+                          <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{conv.name}</span>
+                          <MoreHorizontal className="h-3.5 w-3.5 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100" />
                         </button>
                       ))}
                     </div>
@@ -167,12 +174,15 @@ export default function ConversationList({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-stone-200 p-2">
-        <button type="button" onClick={onProfileClick} aria-label="Open profile and navigation" className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2.5 text-left transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-700 text-xs font-bold text-white">{displayName.slice(0, 2).toUpperCase()}</span>
-          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{displayName}</span><span className="block truncate text-xs capitalize text-slate-500">{roleName}</span></span>
-          <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
-        </button>
+      <div className="shrink-0 border-t border-stone-200/80 p-2">
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={onProfileClick} aria-label="Open profile and navigation" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-teal-700 text-[11px] font-bold text-white">{displayName.slice(0, 2).toUpperCase()}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-slate-900">{displayName}</span><span className="block truncate text-[11px] capitalize text-slate-500">{roleName}</span></span>
+            <ChevronUp className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          </button>
+          <NotificationBell placement="up" />
+        </div>
       </div>
     </aside>
   );

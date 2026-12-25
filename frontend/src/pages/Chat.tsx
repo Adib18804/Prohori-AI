@@ -132,7 +132,7 @@ export default function Chat() {
       {/* Conversation List */}
       <div
         className={`fixed bottom-0 left-0 top-14 z-50 w-72 max-w-[88vw] transition-all duration-200 md:top-0 lg:relative lg:z-0 lg:h-full lg:shrink-0 lg:max-w-none lg:translate-x-0 ${
-          isSidebarCollapsed ? 'lg:w-16 xl:w-16' : 'lg:w-72 xl:w-80'
+          isSidebarCollapsed ? 'lg:w-14 xl:w-14' : 'lg:w-60 xl:w-64'
         } ${showConvList ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} lg:block`}
       >
         <ConversationList

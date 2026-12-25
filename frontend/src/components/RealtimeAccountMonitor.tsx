@@ -93,12 +93,7 @@ export default function RealtimeAccountMonitor() {
             body: data.reason || 'Your account has been restored and is active again.',
           });
         } else if (data.action === 'warning') {
-          setBanner({
-            id: Date.now(),
-            kind: 'warning',
-            title: `Security warning #${data.warnings_count ?? 1}`,
-            body: data.reason || 'A policy violation warning was issued to your account.',
-          });
+          // Warnings are delivered to Notifications with an Acknowledge action rather than a dismissible popup.
         }
       } catch {
         // Ignore malformed SSE payload.
@@ -109,7 +104,7 @@ export default function RealtimeAccountMonitor() {
       try {
         const data = JSON.parse((event as MessageEvent).data);
         window.dispatchEvent(new Event('notifications-updated'));
-        if (data.kind === 'warning' || data.kind === 'restored' || data.kind === 'info') {
+        if (data.kind === 'restored' || data.kind === 'info') {
           setBanner({
             id: Date.now(),
             kind: data.kind,

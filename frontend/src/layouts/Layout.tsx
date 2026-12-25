@@ -131,20 +131,23 @@ export default function Layout() {
             </button>
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => setProfileMenuOpen((prev) => !prev)}
-          aria-expanded={profileMenuOpen}
-          aria-haspopup="menu"
-          className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition hover:bg-white"
-        >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">{user?.username?.[0]?.toUpperCase() || 'U'}</div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-slate-900">{user?.username}</p>
-            <p className="text-[11px] capitalize text-slate-500">{user?.role?.replace('_', ' ')}</p>
-          </div>
-          <ChevronUp className={cn('h-4 w-4 shrink-0 text-slate-400 transition-transform', profileMenuOpen && 'rotate-180')} />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setProfileMenuOpen((prev) => !prev)}
+            aria-expanded={profileMenuOpen}
+            aria-haspopup="menu"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-2 text-left transition hover:bg-white"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white">{user?.username?.[0]?.toUpperCase() || 'U'}</div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-slate-900">{user?.username}</p>
+              <p className="text-[11px] capitalize text-slate-500">{user?.role?.replace('_', ' ')}</p>
+            </div>
+            <ChevronUp className={cn('h-4 w-4 shrink-0 text-slate-400 transition-transform', profileMenuOpen && 'rotate-180')} />
+          </button>
+          <NotificationBell placement="up" />
+        </div>
       </div>
     </aside>
   );
@@ -154,7 +157,8 @@ export default function Layout() {
     {/* Narrow profile rail keeps the workspace focused; the profile opens all navigation. */}
     <aside className={`${isChatRoute ? 'hidden' : 'hidden md:flex'} h-full w-[4.5rem] shrink-0 flex-col items-center border-r border-stone-200 bg-[#f3f2ee] py-4`}>
       <Link to="/chat" aria-label="Prohori AI home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriMark size="md" /></Link>
-      <div className="mt-auto">
+      <div className="mt-auto flex flex-col items-center gap-2">
+        <NotificationBell placement="right" />
         <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open profile and navigation" aria-expanded={menuOpen} className="group flex flex-col items-center gap-1 rounded-xl p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
           <span className="grid h-10 w-10 place-items-center rounded-full bg-teal-700 text-sm font-bold text-white">{user?.username?.[0]?.toUpperCase() || 'U'}</span>
           <span className="text-[9px] font-medium text-slate-500">Profile</span>
@@ -172,7 +176,6 @@ export default function Layout() {
         <Link to="/chat" aria-label="Prohori AI home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriBrand size="sm" /></Link>
         <div className="flex items-center gap-1"><NotificationBell /><button type="button" onClick={() => setMenuOpen(true)} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-white" aria-label="Open profile and navigation"><Menu className="h-5 w-5" /></button></div>
       </header>
-      <div className="hidden justify-end border-b border-stone-200 bg-[#f3f2ee] px-4 py-1 md:flex"><NotificationBell /></div>
       <main className={`relative min-h-0 min-w-0 flex-1 ${isChatRoute ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'}`}><WorkspaceNavigationContext.Provider value={() => setMenuOpen(true)}><Outlet /></WorkspaceNavigationContext.Provider></main>
     </div>
   </div>;

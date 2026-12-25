@@ -185,7 +185,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // ----- Role handling -------------------------------------------------
   const normalized = normaliseRole(user?.role);
   const isSuperAdmin = normalized === "superadmin";
-  const isCompanyAdmin = normalized === "companyadmin" || normalized === "company_admin";
   const isAdmin = isSuperAdmin || normalized === "admin";
   // --------------------------------------------------------------------
 
