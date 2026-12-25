@@ -480,10 +480,14 @@ export default function CompanyWorkspace() {
                 {data.invites.length > 0 && (
                   <div className="space-y-2">
                     <h3 className="text-sm font-semibold text-slate-700">Invitations & Join Requests</h3>
-                    {data.invites.map((inv) => (
+                    {data.invites.map((inv) => {
+                      const isUnclaimedJoinLink = inv.email.startsWith('join-link-') && inv.status === 'pending';
+                      return (
                       <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 p-3 text-sm">
                         <div>
-                          <span className="font-medium text-slate-800">{inv.email}</span>
+                          <span className="font-medium text-slate-800">
+                            {isUnclaimedJoinLink ? 'Shareable Join Link' : inv.email}
+                          </span>
                           <span className="ml-2 text-xs text-slate-500">({inv.role})</span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -497,7 +501,16 @@ export default function CompanyWorkspace() {
                               {copiedInviteId === inv.id ? 'Copied!' : 'Copy Join Link'}
                             </button>
                           )}
-                          {isCompanyAdmin && (inv.status === 'pending_approval' || inv.status === 'pending') && (
+                          {isCompanyAdmin && isUnclaimedJoinLink && (
+                            <button
+                              type="button"
+                              onClick={() => void handleInviteDecision(inv.id, 'reject')}
+                              className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                            >
+                              <XCircle size={13} /> Revoke
+                            </button>
+                          )}
+                          {isCompanyAdmin && !isUnclaimedJoinLink && (inv.status === 'pending_approval' || inv.status === 'pending') && (
                             <>
                               <button
                                 type="button"
@@ -530,7 +543,8 @@ export default function CompanyWorkspace() {
                           </span>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>

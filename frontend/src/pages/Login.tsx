@@ -110,10 +110,13 @@ export default function Login() {
         .toLowerCase()
         .replace(/_/g, "");
 
+      const rawRedirect = new URLSearchParams(window.location.search).get("redirect");
+      const safeRedirect = rawRedirect && rawRedirect.startsWith("/") ? rawRedirect : null;
       const redirectTo =
-        normalizedRole === "superadmin" || normalizedRole === "admin"
+        safeRedirect ||
+        (normalizedRole === "superadmin" || normalizedRole === "admin"
           ? "/admin"
-          : "/dashboard";
+          : "/dashboard");
       navigate(redirectTo);
     } catch (err) {
       if (err instanceof AccountSuspendedError) {

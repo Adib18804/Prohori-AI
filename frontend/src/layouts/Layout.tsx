@@ -41,7 +41,10 @@ export default function Layout() {
     };
   }, [menuOpen, profileMenuOpen]);
 
-  if (!isAuthenticated) return <Navigate to="/login" />;
+  if (!isAuthenticated) {
+    const target = `${location.pathname}${location.search}`;
+    return <Navigate to={`/login?redirect=${encodeURIComponent(target)}`} replace />;
+  }
 
   const canViewDeveloperPortal = isAdmin || isSuperAdmin || user?.role === 'developer';
 
