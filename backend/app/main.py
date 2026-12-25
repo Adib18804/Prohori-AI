@@ -14,7 +14,7 @@ import structlog
 
 from app.config import get_settings
 from app.middleware.request_context import RequestContextMiddleware
-from app.api import auth, protect, transcripts, ops, admin, plans, billing, chat, analytics, gateway, product
+from app.api import auth, protect, transcripts, ops, admin, plans, billing, chat, analytics, gateway, product, company
 
 # Initialize structured logging
 structlog.configure(
@@ -82,6 +82,7 @@ app.include_router(billing.router, prefix="/api/v1/billing", tags=["billing"])
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["chat"])
 app.include_router(gateway.router, tags=["OpenAI-compatible gateway"])
 app.include_router(product.router, prefix="/api/v1/product", tags=["product"])
+app.include_router(company.router, prefix="/api/v1/company", tags=["company"])
 
 @app.on_event("startup")
 def _startup():

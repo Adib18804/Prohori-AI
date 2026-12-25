@@ -53,7 +53,7 @@ export default function Billing() {
   const period = subscription.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : 'No upcoming billing date';
 
   return <main className="min-h-full bg-[#fbfaf8] px-4 py-7 text-slate-900 sm:px-8 sm:py-10"><div className="mx-auto max-w-5xl">
-    <div className="mb-8"><div className="mb-3 flex items-center gap-2 text-sm font-semibold text-teal-800"><Shield size={16}/> Account</div><h1 className="text-3xl font-semibold tracking-tight">Billing & subscription</h1><p className="mt-2 text-slate-600">Manage your protection plan and request allowance.</p></div>
+    <div className="mb-8"><div className="mb-3 flex items-center gap-2 text-sm font-semibold text-teal-800"><Shield size={16}/> Account <span className="ml-2 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Demo Mode · Simulated Checkout</span></div><h1 className="text-3xl font-semibold tracking-tight">Billing & subscription</h1><p className="mt-2 text-slate-600">Manage your protection plan and request allowance (hackathon demo billing — no real charges).</p></div>
     {message && <p role="status" className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 size={17}/>{message}</p>}
     {error && <p role="alert" className="mb-5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"><XCircle size={17}/>{error}</p>}
     <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-8">

@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "change_me_in_production"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
     
     # AI Configuration (OpenAI)
     openai_api_key: Optional[str] = None

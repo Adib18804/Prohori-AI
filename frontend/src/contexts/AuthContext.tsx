@@ -131,10 +131,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
     }
     if (!response.ok) throw await parseLoginError(response, "Login failed");
-    const data = await response.json(); // { access_token, user }
+    const data = await response.json(); // { access_token, refresh_token, user }
     setToken(data.access_token);
     setUser(data.user);
     localStorage.setItem("token", data.access_token);
+    if (data.refresh_token) {
+      localStorage.setItem("refresh_token", data.refresh_token);
+    }
     localStorage.setItem("user", JSON.stringify(data.user));
     return data.user;
   };
@@ -160,10 +163,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!response.ok) {
       throw new Error(await getApiError(response, "Registration failed"));
     }
-    const data = await response.json(); // { access_token, user }
+    const data = await response.json(); // { access_token, refresh_token, user }
     setToken(data.access_token);
     setUser(data.user);
     localStorage.setItem("token", data.access_token);
+    if (data.refresh_token) {
+      localStorage.setItem("refresh_token", data.refresh_token);
+    }
     localStorage.setItem("user", JSON.stringify(data.user));
     return data.user;
   };
@@ -172,14 +178,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(null);
     setUser(null);
     localStorage.removeItem("token");
+    localStorage.removeItem("refresh_token");
     localStorage.removeItem("user");
   }, []);
 
   // ----- Role handling -------------------------------------------------
   const normalized = normaliseRole(user?.role);
   const isSuperAdmin = normalized === "superadmin";
+  const isCompanyAdmin = normalized === "companyadmin" || normalized === "company_admin";
   const isAdmin = isSuperAdmin || normalized === "admin";
   // --------------------------------------------------------------------
+
+  useEffect(() => {
+    const refreshToken = localStorage.getItem("refresh_token");
+    if (!token || !refreshToken) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setToken(data.access_token);
+          localStorage.setItem("token", data.access_token);
+          if (data.refresh_token) {
+            localStorage.setItem("refresh_token", data.refresh_token);
+          }
+        }
+      } catch {
+        // Silent retry on next interval
+      }
+    }, 20 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [token]);
 
   return (
     <AuthContext.Provider

@@ -55,6 +55,29 @@ class AuthService:
         )
         
         return encoded_jwt
+
+    @staticmethod
+    def create_refresh_token(user_id: str, expires_delta: Optional[timedelta] = None) -> str:
+        """
+        Create JWT refresh token
+        """
+        if expires_delta:
+            expire = datetime.utcnow() + expires_delta
+        else:
+            expire = datetime.utcnow() + timedelta(days=settings.refresh_token_expire_days)
+
+        to_encode = {
+            "sub": str(user_id),
+            "type": "refresh",
+            "exp": expire,
+            "iat": datetime.utcnow()
+        }
+
+        return jwt.encode(
+            to_encode,
+            settings.jwt_secret,
+            algorithm=settings.jwt_algorithm
+        )
     
     @staticmethod
     def verify_credentials(db, email: str, password: str) -> Optional[User]:

@@ -37,8 +37,13 @@ class LoginRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: str | None = None
     token_type: str = "bearer"
     user: dict
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
 
 
 class UserResponse(BaseModel):
@@ -95,13 +100,15 @@ async def register(request: RegisterRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
     
-    # Generate access token
+    # Generate access & refresh tokens
     access_token = AuthService.create_access_token(str(user.id))
+    refresh_token = AuthService.create_refresh_token(str(user.id))
     
     logger.info("User registered successfully", user_id=str(user.id), email=user.email)
     
     return {
         "access_token": access_token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "user": {
             "id": str(user.id),
@@ -227,6 +234,50 @@ async def reset_password(
     logger.info("Password reset completed", user_id=str(user.id))
 
     return {"message": "Password has been reset successfully. You can now sign in."}
+
+
+@router.post("/refresh", response_model=TokenResponse)
+async def refresh_access_token(
+    payload: RefreshTokenRequest,
+    db: Session = Depends(get_db),
+):
+    """Exchange a valid refresh token for a new access token and refresh token."""
+    settings = get_settings()
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired refresh token",
+    )
+    try:
+        decoded = jwt.decode(
+            payload.refresh_token,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+            options={"leeway": 10},
+        )
+        if decoded.get("type") != "refresh" or not decoded.get("sub"):
+            raise credentials_exception
+        user_id = decoded["sub"]
+    except JWTError:
+        raise credentials_exception
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active:
+        raise credentials_exception
+
+    new_access_token = AuthService.create_access_token(str(user.id))
+    new_refresh_token = AuthService.create_refresh_token(str(user.id))
+    return {
+        "access_token": new_access_token,
+        "refresh_token": new_refresh_token,
+        "token_type": "bearer",
+        "user": {
+            "id": str(user.id),
+            "email": user.email,
+            "username": user.username,
+            "role": user.role,
+            "is_active": user.is_active,
+        },
+    }
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -294,11 +345,13 @@ async def login(request: LoginRequest, db: Session = Depends(get_db)):
     user.last_login = datetime.utcnow()
     db.commit()
 
-    # Generate access token
+    # Generate access & refresh tokens
     access_token = AuthService.create_access_token(str(user.id))
+    refresh_token = AuthService.create_refresh_token(str(user.id))
 
     return {
         "access_token": access_token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "user": {
             "id": str(user.id),
@@ -424,3 +477,47 @@ async def reset_password(
     logger.info("Password reset completed", user_id=str(user.id))
 
     return {"message": "Password has been reset successfully. You can now sign in."}
+
+
+@router.post("/refresh", response_model=TokenResponse)
+async def refresh_access_token(
+    payload: RefreshTokenRequest,
+    db: Session = Depends(get_db),
+):
+    """Exchange a valid refresh token for a new access token and refresh token."""
+    settings = get_settings()
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired refresh token",
+    )
+    try:
+        decoded = jwt.decode(
+            payload.refresh_token,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+            options={"leeway": 10},
+        )
+        if decoded.get("type") != "refresh" or not decoded.get("sub"):
+            raise credentials_exception
+        user_id = decoded["sub"]
+    except JWTError:
+        raise credentials_exception
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active:
+        raise credentials_exception
+
+    new_access_token = AuthService.create_access_token(str(user.id))
+    new_refresh_token = AuthService.create_refresh_token(str(user.id))
+    return {
+        "access_token": new_access_token,
+        "refresh_token": new_refresh_token,
+        "token_type": "bearer",
+        "user": {
+            "id": str(user.id),
+            "email": user.email,
+            "username": user.username,
+            "role": user.role,
+            "is_active": user.is_active,
+        },
+    }

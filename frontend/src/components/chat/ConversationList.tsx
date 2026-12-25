@@ -47,17 +47,46 @@ export default function ConversationList({ conversations, activeId, onSelect, on
         {conversations.length === 0 ? (
           <div className="px-3 py-4 text-sm text-slate-500">Your conversations will appear here.</div>
         ) : (
-          <div className="space-y-1">
-            {conversations.map((conv) => (
-              <button key={conv.id} type="button" onClick={() => onSelect(conv.id)} aria-current={activeId === conv.id ? 'true' : undefined} className={`group w-full rounded-2xl border px-3 py-3 text-left transition-all duration-200 ${activeId === conv.id ? 'border-stone-200 bg-white shadow-sm' : 'border-transparent hover:border-stone-200 hover:bg-white/70'}`}>
-                <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">{conv.name}</span>
-                  <MoreHorizontal className="h-4 w-4 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100" />
-                </div>
-                {conv.lastMessage && <p className="mt-1 truncate text-xs text-slate-500">{conv.lastMessage}</p>}
-                {conv.timestamp && <p className="mt-1 text-[11px] text-slate-400">{conv.timestamp}</p>}
-              </button>
-            ))}
+          <div className="space-y-4">
+            {(() => {
+              const now = new Date();
+              const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+              const startOfYesterday = startOfToday - 86400000;
+              const startOf7Days = startOfToday - 7 * 86400000;
+              const groups: Record<string, typeof conversations> = {
+                Today: [],
+                Yesterday: [],
+                'Previous 7 Days': [],
+                Older: [],
+              };
+              for (const conv of conversations) {
+                const parsed = conv.timestamp ? Date.parse(conv.timestamp) : NaN;
+                const ts = Number.isNaN(parsed) ? Date.now() : parsed;
+                if (ts >= startOfToday) groups.Today.push(conv);
+                else if (ts >= startOfYesterday) groups.Yesterday.push(conv);
+                else if (ts >= startOf7Days) groups['Previous 7 Days'].push(conv);
+                else groups.Older.push(conv);
+              }
+              return Object.entries(groups)
+                .filter(([, items]) => items.length > 0)
+                .map(([label, items]) => (
+                  <div key={label}>
+                    <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+                    <div className="space-y-1">
+                      {items.map((conv) => (
+                        <button key={conv.id} type="button" onClick={() => onSelect(conv.id)} aria-current={activeId === conv.id ? 'true' : undefined} className={`group w-full rounded-2xl border px-3 py-3 text-left transition-all duration-200 ${activeId === conv.id ? 'border-stone-200 bg-white shadow-sm' : 'border-transparent hover:border-stone-200 hover:bg-white/70'}`}>
+                          <div className="flex items-center gap-2">
+                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">{conv.name}</span>
+                            <MoreHorizontal className="h-4 w-4 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100" />
+                          </div>
+                          {conv.lastMessage && <p className="mt-1 truncate text-xs text-slate-500">{conv.lastMessage}</p>}
+                          {conv.timestamp && <p className="mt-1 text-[11px] text-slate-400">{conv.timestamp}</p>}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ));
+            })()}
           </div>
         )}
       </div>
