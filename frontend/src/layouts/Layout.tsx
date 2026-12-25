@@ -46,6 +46,10 @@ export default function Layout() {
     return <Navigate to={`/login?redirect=${encodeURIComponent(target)}`} replace />;
   }
 
+  if (isSuperAdmin || isAdmin) {
+    return <Navigate to="/admin" replace />;
+  }
+
   const canViewDeveloperPortal = isAdmin || isSuperAdmin || user?.role === 'developer';
 
   const navigation = [

@@ -56,7 +56,7 @@ export default function Login() {
   const [fullName, setFullName] = useState("");
   const [organization, setOrganization] = useState("");
   const [organizationDomain, setOrganizationDomain] = useState("");
-  const [requestedRole, setRequestedRole] = useState<"user" | "client_admin">("user");
+  const [requestedRole, setRequestedRole] = useState<"user" | "client_admin" | "prohori_admin">("user");
   const [pendingVerification, setPendingVerification] = useState(false);
   const [useCase, setUseCase] = useState("Security Assessment API");
   const [password, setPassword] = useState("");
@@ -108,10 +108,10 @@ export default function Login() {
         ? await login(email, password)
         : await register(email, username, password, {
             full_name: fullName.trim() || undefined,
-            organization: organization.trim() || undefined,
-            organization_domain: organizationDomain.trim() || undefined,
+            organization: requestedRole === "client_admin" ? organization.trim() || undefined : undefined,
+            organization_domain: requestedRole === "client_admin" ? organizationDomain.trim() || undefined : undefined,
             requested_role: requestedRole,
-            use_case: useCase,
+            use_case: requestedRole === "client_admin" ? useCase : undefined,
           });
 
       if (user?.approval_status === "pending") {
@@ -348,84 +348,100 @@ export default function Login() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="requestedRole" className="text-xs font-semibold text-slate-700">
-                      Account type
-                    </Label>
-                    <select
-                      id="requestedRole"
-                      value={requestedRole}
-                      onChange={(e) => setRequestedRole(e.target.value as "user" | "client_admin")}
-                      className={selectClassName}
-                    >
-                      <option value="user">Standard User</option>
-                      <option value="client_admin">Company Admin (Approval)</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="useCase" className="text-xs font-semibold text-slate-700">
-                      Primary use case
-                    </Label>
-                    <select
-                      id="useCase"
-                      value={useCase}
-                      onChange={(e) => setUseCase(e.target.value)}
-                      className={selectClassName}
-                    >
-                      <option value="Security Assessment API">Security Assessment API</option>
-                      <option value="Protected Chat Workspace">Protected Chat Workspace</option>
-                      <option value="Enterprise AI Governance">Enterprise AI Governance</option>
-                      <option value="Research / Hackathon">Research / Hackathon</option>
-                    </select>
-                  </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="requestedRole" className="text-xs font-semibold text-slate-700">
+                    Account type
+                  </Label>
+                  <select
+                    id="requestedRole"
+                    value={requestedRole}
+                    onChange={(e) =>
+                      setRequestedRole(e.target.value as "user" | "client_admin" | "prohori_admin")
+                    }
+                    className={selectClassName}
+                  >
+                    <option value="user">Standard User</option>
+                    <option value="client_admin">Client / Company Admin (Approval)</option>
+                    <option value="prohori_admin">System Admin — Prohori Team (Approval)</option>
+                  </select>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="organization" className="text-xs font-semibold text-slate-700">
-                      Organization
-                    </Label>
-                    <Input
-                      id="organization"
-                      type="text"
-                      value={organization}
-                      onChange={(e) => setOrganization(e.target.value)}
-                      placeholder="Acme AI Labs"
-                      autoComplete="organization"
-                      className={inputClassName}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="organizationDomain" className="text-xs font-semibold text-slate-700">
-                        Company domain
-                      </Label>
-                      <span className="text-[11px] text-slate-400">Optional</span>
+                {requestedRole === "client_admin" && (
+                  <>
+                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="organization" className="text-xs font-semibold text-slate-700">
+                          Organization
+                        </Label>
+                        <Input
+                          id="organization"
+                          type="text"
+                          value={organization}
+                          onChange={(e) => setOrganization(e.target.value)}
+                          placeholder="Acme AI Labs"
+                          autoComplete="organization"
+                          className={inputClassName}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="organizationDomain" className="text-xs font-semibold text-slate-700">
+                            Company domain
+                          </Label>
+                          <span className="text-[11px] text-slate-400">Optional</span>
+                        </div>
+                        <Input
+                          id="organizationDomain"
+                          type="text"
+                          value={organizationDomain}
+                          onChange={(e) => setOrganizationDomain(e.target.value)}
+                          placeholder="company.com"
+                          className={inputClassName}
+                        />
+                      </div>
                     </div>
-                    <Input
-                      id="organizationDomain"
-                      type="text"
-                      value={organizationDomain}
-                      onChange={(e) => setOrganizationDomain(e.target.value)}
-                      placeholder="company.com"
-                      className={inputClassName}
-                    />
-                  </div>
-                </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="useCase" className="text-xs font-semibold text-slate-700">
+                        Primary use case
+                      </Label>
+                      <select
+                        id="useCase"
+                        value={useCase}
+                        onChange={(e) => setUseCase(e.target.value)}
+                        className={selectClassName}
+                      >
+                        <option value="Security Assessment API">Security Assessment API</option>
+                        <option value="Protected Chat Workspace">Protected Chat Workspace</option>
+                        <option value="Enterprise AI Governance">Enterprise AI Governance</option>
+                        <option value="Research / Hackathon">Research / Hackathon</option>
+                      </select>
+                    </div>
+                  </>
+                )}
 
                 {requestedRole === "client_admin" && !pendingVerification && (
                   <div className="flex items-start gap-2.5 rounded-xl border border-teal-200/80 bg-teal-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-teal-900">
                     <Building2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-teal-700" />
                     <span>
-                      Company Admin accounts require Super Admin approval before workspace management features are unlocked.
+                      Client Admin accounts require Super Admin approval before workspace management features are unlocked.
+                    </span>
+                  </div>
+                )}
+
+                {requestedRole === "prohori_admin" && !pendingVerification && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-indigo-900">
+                    <ShieldCheck className="mt-0.5 h-4 w-4 flex-shrink-0 text-indigo-700" />
+                    <span>
+                      System Admin accounts are for Prohori AI technical support staff and require Super Admin approval before accessing the Control Center.
                     </span>
                   </div>
                 )}
 
                 {pendingVerification && (
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
-                    Your Client Admin registration is <strong>pending Super Admin verification</strong>. You will gain access once approved.
+                    Your <strong>{requestedRole === "prohori_admin" ? "System Admin" : "Client Admin"}</strong> registration is <strong>pending Super Admin verification</strong>. You will gain access once approved.
                   </div>
                 )}
               </>

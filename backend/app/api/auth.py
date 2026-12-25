@@ -92,22 +92,26 @@ async def register(request: RegisterRequest, db: Session = Depends(get_db)):
             detail="User with this email or username already exists"
         )
     
-    is_client_admin_request = request.requested_role == "client_admin"
-    # Create new user
+    requested_role = (request.requested_role or "user").strip().lower()
+    is_client_admin_request = requested_role == "client_admin"
+    is_prohori_admin_request = requested_role == "prohori_admin"
+    needs_approval = is_client_admin_request or is_prohori_admin_request
+
+    # Create new user (elevated roles stay 'user' until Super Admin approves)
     user = User(
         email=request.email,
         username=request.username,
         password_hash=AuthService.get_password_hash(request.password),
         role="user",
-        approval_status="pending" if is_client_admin_request else "approved",
-        requested_role="client_admin" if is_client_admin_request else None,
+        approval_status="pending" if needs_approval else "approved",
+        requested_role=requested_role if needs_approval else None,
     )
     
     db.add(user)
     db.commit()
     db.refresh(user)
 
-    if is_client_admin_request and request.organization:
+    if is_client_admin_request and request.organization and request.organization.strip():
         ws = CompanyWorkspace(
             name=request.organization.strip(),
             domain=(request.organization_domain or "").strip() or None,
