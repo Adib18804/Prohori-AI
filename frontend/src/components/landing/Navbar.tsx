@@ -93,13 +93,13 @@ export default function Navbar() {
                 <>
                   <button
                     onClick={() => navigate('/billing')}
-                    className="px-5 py-2.5 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-base rounded-lg transition-all hover:border-violet/50 focus-ring-premium"
+                    className="px-4 py-2 text-sm font-medium text-slate-700 hover:text-slate-950 border border-stone-300 bg-white rounded-xl transition-all hover:bg-[#f3f2ee]"
                   >
                     Billing
                   </button>
                   <motion.button
                     onClick={() => navigate(workspacePath)}
-                    className="px-5 py-2.5 text-sm font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta shadow-glow-sm hover:shadow-glow focus-ring-premium flex items-center gap-2"
+                    className="px-5 py-2.5 text-sm font-semibold text-white rounded-xl bg-teal-700 hover:bg-teal-800 shadow-xs transition-colors flex items-center gap-2"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                   >
@@ -111,13 +111,13 @@ export default function Navbar() {
                 <>
                   <button
                     onClick={() => navigate('/login')}
-                    className="px-5 py-2.5 text-sm font-medium text-text-secondary hover:text-text-primary border border-border-base rounded-lg transition-all hover:border-violet/50 focus-ring-premium"
+                    className="px-4 py-2 text-sm font-medium text-slate-700 hover:text-slate-950 border border-stone-300 bg-white rounded-xl transition-all hover:bg-[#f3f2ee]"
                   >
                     Sign In
                   </button>
                   <motion.button
                     onClick={() => navigate('/login')}
-                    className="px-5 py-2.5 text-sm font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta shadow-glow-sm hover:shadow-glow focus-ring-premium flex items-center gap-2"
+                    className="px-5 py-2.5 text-sm font-semibold text-white rounded-xl bg-teal-700 hover:bg-teal-800 shadow-xs transition-colors flex items-center gap-2"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                   >
@@ -177,7 +177,7 @@ export default function Navbar() {
                       navigate(workspacePath);
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full px-5 py-3 text-base font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta flex items-center justify-center gap-2"
+                    className="w-full px-5 py-3 text-base font-semibold text-white rounded-xl bg-teal-700 hover:bg-teal-800 flex items-center justify-center gap-2"
                   >
                     {workspaceLabel}
                     <ArrowRight className="w-4 h-4" />
@@ -190,7 +190,7 @@ export default function Navbar() {
                       navigate('/login');
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full px-5 py-3 text-base font-medium text-text-secondary border border-border-base rounded-lg hover:border-violet/50 transition-all"
+                    className="w-full px-5 py-3 text-base font-medium text-slate-700 border border-stone-300 bg-white rounded-xl hover:bg-[#f3f2ee] transition-all"
                   >
                     Sign In
                   </button>
@@ -199,7 +199,7 @@ export default function Navbar() {
                       navigate('/login');
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full px-5 py-3 text-base font-semibold text-white rounded-lg bg-gradient-to-r from-violet to-magenta flex items-center justify-center gap-2"
+                    className="w-full px-5 py-3 text-base font-semibold text-white rounded-xl bg-teal-700 hover:bg-teal-800 flex items-center justify-center gap-2"
                   >
                     Get Started
                     <ArrowRight className="w-4 h-4" />

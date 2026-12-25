@@ -1,16 +1,46 @@
 import LegalPageLayout, { BulletList, LegalSection } from '@/components/legal/LegalPageLayout';
 
 export default function TermsOfService() {
-  return <LegalPageLayout eyebrow="Service terms" title="Terms of Service" summary="The rules and limitations that should guide use of the Prohori AI MVP. The project owner must complete the operator and governing-law details before adopting this as a binding contract.">
-    <LegalSection title="Pilot restriction"><p className="font-semibold text-rose-800">This is a development MVP, not approved for real customer, production, confidential, or sensitive personal data. Use synthetic/demo data only.</p><p>The operator identity, monitored support/security contacts, retention schedule, and final legal review are still pending. These draft terms are not a substitute for a signed customer agreement or data-processing agreement.</p></LegalSection>
-    <LegalSection title="1. About these draft terms"><p>These terms describe a development-stage product. The operator’s legal name, address, governing jurisdiction, dispute process, and support contact have not been supplied. This page is therefore an MVP disclosure draft and is not a complete legal agreement.</p></LegalSection>
-    <LegalSection title="2. What Prohori AI does"><p>Prohori AI is an AI prompt-security gateway. It analyzes prompts for potential prompt injection, jailbreak, and sensitive-data risks. The application may use a triage step and, for selected prompts, a multi-agent analysis before returning a verdict such as ALLOW, BLOCK, or REDACT with an explanation.</p><p>Security classifications are automated assessments. They can be incorrect, incomplete, delayed, or unavailable, and should not be treated as a guarantee that every attack will be detected.</p></LegalSection>
-    <LegalSection title="3. Acceptable use"><p>You agree to use the service lawfully and to avoid:</p><BulletList items={["Attempting to disrupt, overload, bypass, or gain unauthorized access to the service or its accounts.","Submitting information you are not authorized to disclose or that creates avoidable privacy or security risk.","Using the service to facilitate unlawful harm or to test third-party systems without permission.","Circumventing account restrictions or misusing another person’s credentials."]}/><p>The operator may apply warnings, temporary restrictions, or account bans through the available trust-and-safety controls.</p></LegalSection>
-    <LegalSection title="4. AI providers and availability"><p>Prompt analysis can depend on external model-provider APIs configured by the operator. Provider limits, outages, changed terms, or network failures may affect latency or availability. Optional services may also be disabled. The service is provided on an MVP basis without a published uptime commitment or service-level agreement.</p></LegalSection>
-    <LegalSection title="5. Plans and payment status"><p>The current pricing and billing experience includes a simulated checkout flow. It does not process real payments or create a real paid subscription unless the operator separately replaces it with a live payment integration and clearly discloses that change. Do not enter payment-card information into the current MVP checkout.</p></LegalSection>
-    <LegalSection title="6. Your content"><p>You remain responsible for prompts and other content you submit, including having the rights and permissions needed to submit it. The application may store prompt and security-event records as described in the Privacy Policy. Do not submit sensitive or production data until the operator has published verified retention and provider disclosures.</p></LegalSection>
-    <LegalSection title="7. No security or accuracy guarantee"><p>Prohori AI is a security aid, not a substitute for application security controls, human review, access control, secure model configuration, or incident response. Do not rely on a single verdict to make safety-critical or legally significant decisions. No benchmark accuracy or detection guarantee is claimed by these terms.</p></LegalSection>
-    <LegalSection title="8. Suspension, changes, and termination"><p>The operator may restrict access in response to abuse, security risks, maintenance, or provider availability. The operator should provide an account closure and data-handling process; a complete self-service deletion workflow is not currently documented.</p></LegalSection>
-    <LegalSection title="9. Contact and legal review"><p>For account issues, contact the organization that issued the account. Before public commercial use, the operator must add verified contact and legal-entity details, select applicable law, and have qualified counsel review the final terms for each intended market.</p></LegalSection>
-  </LegalPageLayout>;
+  return (
+    <LegalPageLayout
+      eyebrow="Service terms"
+      title="Terms of Service"
+      summary="Usage rules, tenant responsibilities, and MVP billing disclosures for the Prohori AI Security Gateway and Organization Workspace."
+    >
+      <LegalSection title="MVP & Demo Billing Disclosure">
+        <p className="font-semibold text-amber-900">
+          Prohori AI is currently provided as a development MVP for hackathon and pilot evaluation. The in-app billing and checkout experience is simulated—do not enter real payment card details.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="1. Platform Services">
+        <p>
+          Prohori AI provides two core products: (a) the <strong>Security Assessment API</strong> (<code className="rounded bg-[#f3f2ee] px-1.5 py-0.5 text-xs">POST /api/v1/gateway/assess</code>) for screening prompts before they reach your LLM, and (b) the <strong>Branded Company Workspace</strong> with domain-matched onboarding, shared token pools, and Client Admin governance.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="2. Organization & Client Admin Responsibilities">
+        <BulletList items={[
+          'Client Admins are responsible for approving legitimate members from their verified domain and managing per-member token caps and allowed AI models.',
+          'Organization members must use the workspace in accordance with their organization’s internal acceptable-use policies.',
+          'API key holders must store Bearer keys securely on their backend servers and revoke compromised keys immediately.',
+        ]} />
+      </LegalSection>
+
+      <LegalSection title="3. Acceptable Use">
+        <p>You agree not to:</p>
+        <BulletList items={[
+          'Attempt to bypass authentication, cross tenant boundaries, or disrupt gateway availability.',
+          'Use the service to facilitate unlawful harm, credential theft, or unauthorized testing of third-party systems.',
+          'Share credentials or circumvent account warnings, suspensions, or quota limits.',
+        ]} />
+      </LegalSection>
+
+      <LegalSection title="4. Automated Verdicts & No Absolute Guarantee">
+        <p>
+          Security verdicts (ALLOW, BLOCK, REDACT) and risk scores are automated AI assessments designed to strengthen your defense-in-depth posture. They are not a substitute for application-level authorization, human oversight, or formal security audits.
+        </p>
+      </LegalSection>
+    </LegalPageLayout>
+  );
 }
