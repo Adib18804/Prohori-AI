@@ -430,7 +430,7 @@ function RestoreModal({ state, token, onClose, onSuccess, onError, onRefresh }: 
 }
 
 export default function UsersTab() {
-  const { token } = useAuth();
+  const { token, user: authUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -454,6 +454,68 @@ export default function UsersTab() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const [pendingAdmins, setPendingAdmins] = useState<Array<{
+    id: string;
+    email: string;
+    username: string;
+    requested_role: string;
+    created_at: string | null;
+    organization: { id: string; name: string; domain: string | null; plan: string } | null;
+  }>>([]);
+
+  const fetchPendingAdmins = useCallback(async () => {
+    if (!token || authUser?.role !== 'super_admin') return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/admin/pending-admins`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPendingAdmins(data.pending_admins || []);
+      }
+    } catch {
+      // ignore
+    }
+  }, [token, authUser?.role]);
+
+  const handleApproval = async (userId: string, action: 'approve' | 'reject') => {
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/admin/pending-admins/${userId}/${action}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        addToast('success', action === 'approve' ? 'Client Admin approved' : 'Request rejected');
+        void fetchPendingAdmins();
+        void fetchUsers();
+      } else {
+        addToast('error', 'Failed to update approval status');
+      }
+    } catch {
+      addToast('error', 'Failed to update approval status');
+    }
+  };
+
+  const handleRoleChange = async (userId: string, newRole: string) => {
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/admin/users/${userId}/role`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ role: newRole }),
+      });
+      if (res.ok) {
+        addToast('success', `Role updated to ${newRole.replace('_', ' ')}`);
+        void fetchUsers();
+      } else {
+        addToast('error', 'Failed to update user role');
+      }
+    } catch {
+      addToast('error', 'Network error');
+    }
+  };
+
   const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
@@ -475,7 +537,8 @@ export default function UsersTab() {
 
   useEffect(() => {
     void fetchUsers();
-  }, [fetchUsers]);
+    void fetchPendingAdmins();
+  }, [fetchUsers, fetchPendingAdmins]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -520,11 +583,24 @@ export default function UsersTab() {
     {
       key: 'role',
       header: 'Role',
-      render: (user: User) => (
-        <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-indigo-800">
-          {user.role.replace('_', ' ')}
-        </span>
-      ),
+      render: (user: User) =>
+        authUser?.role === 'super_admin' && user.role !== 'super_admin' ? (
+          <select
+            value={user.role}
+            onChange={(e) => void handleRoleChange(user.id, e.target.value)}
+            aria-label={`Change role for ${user.username}`}
+            className="rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-800 focus:border-teal-600 focus:outline-none"
+          >
+            <option value="user">User</option>
+            <option value="client_admin">Client Admin</option>
+            <option value="prohori_admin">Prohori Admin</option>
+            <option value="admin">Admin</option>
+          </select>
+        ) : (
+          <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-indigo-800">
+            {user.role.replace('_', ' ')}
+          </span>
+        ),
     },
     {
       key: 'plan',
@@ -685,6 +761,8 @@ export default function UsersTab() {
           >
             <option value="all">All roles</option>
             <option value="user">User</option>
+            <option value="client_admin">Client Admin</option>
+            <option value="prohori_admin">Prohori Admin</option>
             <option value="admin">Admin</option>
             <option value="super_admin">Super Admin</option>
           </select>
@@ -700,6 +778,52 @@ export default function UsersTab() {
             <option value="banned">Suspended</option>
           </select>
         </div>
+
+        {/* Pending Client Admin Approvals (Super Admin only) */}
+        {authUser?.role === 'super_admin' && pendingAdmins.length > 0 && (
+          <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 shadow-sm">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-teal-950">Pending Client Admin Approvals</h3>
+                <p className="text-xs text-teal-700">Verify organization details before granting Client Admin access.</p>
+              </div>
+              <span className="rounded-full bg-teal-700 px-2.5 py-0.5 text-xs font-semibold text-white">
+                {pendingAdmins.length} pending
+              </span>
+            </div>
+            <div className="space-y-2">
+              {pendingAdmins.map((pa) => (
+                <div key={pa.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-100 bg-white px-4 py-2.5">
+                  <div>
+                    <div className="text-sm font-medium text-slate-900">
+                      {pa.username} <span className="text-xs text-slate-500">({pa.email})</span>
+                    </div>
+                    <div className="text-xs text-slate-600">
+                      Org: <span className="font-medium">{pa.organization?.name || 'N/A'}</span>
+                      {pa.organization?.domain ? ` • ${pa.organization.domain}` : ''}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleApproval(pa.id, 'approve')}
+                      className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800"
+                    >
+                      <CheckCircle className="h-3.5 w-3.5" /> Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleApproval(pa.id, 'reject')}
+                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+                    >
+                      <XCircle className="h-3.5 w-3.5" /> Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Summary strip */}
         <div className="grid grid-cols-3 gap-3">

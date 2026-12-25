@@ -144,9 +144,9 @@ def get_current_admin(
     current_user: User = Depends(get_current_user)
 ) -> User:
     """
-    Verify current user has admin or super_admin role
+    Verify current user has admin, prohori_admin, or super_admin role
     """
-    if current_user.role not in ("admin", "super_admin"):
+    if current_user.role not in ("admin", "prohori_admin", "super_admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required"

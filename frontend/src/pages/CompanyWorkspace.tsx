@@ -1,17 +1,31 @@
 import { useEffect, useState, useCallback, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Building2, Users, BarChart3, LifeBuoy, ArrowRight, MailPlus, ShieldCheck } from 'lucide-react';
+import { Building2, Users, BarChart3, LifeBuoy, ArrowRight, MailPlus, ShieldCheck, Cpu, ScrollText, KeyRound } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
 
-type Member = { id: string; username: string; email: string; role: string; joined_at?: string };
+type Member = { id: string; username: string; email: string; role: string; joined_at?: string; monthly_token_limit?: number | null; tokens_used?: number };
 type Invite = { id: string; email: string; role: string; status: string; created_at?: string };
+type AuditEntry = { id: string; user_email: string; event_type: string; detail?: string; created_at?: string };
 type WorkspaceData = {
-  workspace: { id: string; name: string; domain?: string; plan: string; seat_limit: number; monthly_quota: number } | null;
+  workspace: {
+    id: string;
+    name: string;
+    domain?: string;
+    plan: string;
+    seat_limit: number;
+    monthly_quota: number;
+    allowed_models?: string[] | null;
+    default_token_limit?: number;
+    approval_status?: string;
+    support_access_expires_at?: string | null;
+  } | null;
   members: Member[];
   invites: Invite[];
   usage: { seats_used: number; seat_limit: number; requests_used: number; monthly_quota: number } | null;
 };
+
+const AVAILABLE_MODELS = ['nova', 'groq', 'gemini', 'mistral', 'openai', 'anthropic'];
 
 export default function CompanyWorkspace() {
   const { user, token } = useAuth();
@@ -25,6 +39,9 @@ export default function CompanyWorkspace() {
   const [inviteRole, setInviteRole] = useState<'company_member' | 'company_admin'>('company_member');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
+  const [savingModels, setSavingModels] = useState(false);
+  const [limitEdits, setLimitEdits] = useState<Record<string, string>>({});
 
   const loadWorkspace = useCallback(async () => {
     if (!token) return;
@@ -105,7 +122,88 @@ export default function CompanyWorkspace() {
     await loadWorkspace();
   };
 
-  const tabs = ['Overview', 'Team', 'Usage', 'Support'];
+  const loadAuditLogs = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/company/audit`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setAuditLogs(json.logs || []);
+      }
+    } catch {
+      // ignore if not admin
+    }
+  }, [token]);
+
+  const toggleModel = async (modelName: string) => {
+    if (!token || !data.workspace) return;
+    const current = data.workspace.allowed_models ?? AVAILABLE_MODELS;
+    const updated = current.includes(modelName)
+      ? current.filter((m) => m !== modelName)
+      : [...current, modelName];
+    setSavingModels(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await fetch(`${API_BASE_URL}/company/models`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ allowed_models: updated }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(j.detail || 'Failed to update allowed models.');
+      } else {
+        setNotice('Allowed models updated for your organization.');
+        await loadWorkspace();
+      }
+    } finally {
+      setSavingModels(false);
+    }
+  };
+
+  const updateMemberLimit = async (userId: string) => {
+    if (!token) return;
+    const raw = limitEdits[userId];
+    const limitVal = raw ? parseInt(raw, 10) : null;
+    setError('');
+    setNotice('');
+    const res = await fetch(`${API_BASE_URL}/company/members/${userId}/limit`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ monthly_token_limit: Number.isNaN(limitVal) ? null : limitVal }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(j.detail || 'Failed to update token limit.');
+      return;
+    }
+    setNotice('Member monthly token limit updated.');
+    await loadWorkspace();
+  };
+
+  const grantSupportAccess = async () => {
+    if (!token) return;
+    setError('');
+    setNotice('');
+    const res = await fetch(`${API_BASE_URL}/company/support-access`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ hours: 2 }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(j.detail || 'Failed to grant support access.');
+      return;
+    }
+    setNotice(j.message || 'Temporary Prohori support access enabled for 2 hours.');
+    await loadWorkspace();
+  };
+
+  const isCompanyAdmin = user?.role === 'client_admin' || user?.role === 'super_admin' || data.members.some((m) => m.email === user?.email && m.role === 'company_admin');
+  const tabs = isCompanyAdmin ? ['Overview', 'Team', 'Models', 'Usage', 'Audit', 'Support'] : ['Overview', 'Team', 'Usage', 'Support'];
   const input = 'mt-2 w-full rounded-xl border border-stone-300 bg-white p-3 text-sm text-slate-900';
   const button = 'rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-800';
 
@@ -156,7 +254,10 @@ export default function CompanyWorkspace() {
                   type="button"
                   key={t}
                   aria-pressed={tab === t}
-                  onClick={() => setTab(t)}
+                  onClick={() => {
+                    setTab(t);
+                    if (t === 'Audit') void loadAuditLogs();
+                  }}
                   className={`rounded-xl border px-4 py-2.5 text-sm font-semibold ${
                     tab === t ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-200 bg-white text-slate-700'
                   }`}
@@ -205,14 +306,35 @@ export default function CompanyWorkspace() {
                 <div className="space-y-2">
                   <h3 className="text-sm font-semibold text-slate-700">Active Members ({data.members.length})</h3>
                   {data.members.map((m) => (
-                    <div key={m.id} className="flex items-center justify-between rounded-xl bg-stone-50 p-3">
+                    <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-stone-50 p-3">
                       <div>
                         <strong className="block text-sm">{m.username}</strong>
-                        <span className="text-xs text-slate-600">{m.email}</span>
+                        <span className="text-xs text-slate-600">{m.email} · Tokens used: {(m.tokens_used ?? 0).toLocaleString()} / {m.monthly_token_limit ? m.monthly_token_limit.toLocaleString() : 'Unlimited'}</span>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800">
-                        <ShieldCheck size={13} /> {m.role}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {isCompanyAdmin && (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder={m.monthly_token_limit ? String(m.monthly_token_limit) : 'Token limit'}
+                              value={limitEdits[m.id] ?? ''}
+                              onChange={(e) => setLimitEdits((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                              className="w-28 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void updateMemberLimit(m.id)}
+                              className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-900"
+                            >
+                              Set Limit
+                            </button>
+                          </div>
+                        )}
+                        <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800">
+                          <ShieldCheck size={13} /> {m.role}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -250,11 +372,81 @@ export default function CompanyWorkspace() {
               </section>
             )}
 
-            {tab === 'Support' && (
+            {tab === 'Models' && isCompanyAdmin && (
               <section className="rounded-2xl border border-stone-200 bg-white p-6">
-                <h2 className="flex items-center gap-2 text-xl font-semibold"><LifeBuoy size={20} className="text-teal-700" /> Dedicated Support</h2>
-                <p className="mt-2 text-sm text-slate-600">Submit a ticket to your Prohori AI Account Manager or browse help articles.</p>
-                <div className="mt-4 flex flex-wrap gap-3">
+                <h2 className="flex items-center gap-2 text-xl font-semibold"><Cpu size={20} className="text-teal-700" /> Allowed AI Models & Guardrails</h2>
+                <p className="mt-1 text-sm text-slate-600">Control which LLM providers your organization members can use.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  {AVAILABLE_MODELS.map((modelName) => {
+                    const enabled = (data.workspace?.allowed_models ?? AVAILABLE_MODELS).includes(modelName);
+                    return (
+                      <button
+                        key={modelName}
+                        type="button"
+                        disabled={savingModels}
+                        onClick={() => void toggleModel(modelName)}
+                        className={`flex items-center justify-between rounded-xl border p-3.5 text-sm font-semibold transition ${
+                          enabled ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-stone-200 bg-stone-50 text-slate-500'
+                        }`}
+                      >
+                        <span className="uppercase">{modelName}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-xs ${enabled ? 'bg-teal-700 text-white' : 'bg-stone-200 text-slate-600'}`}>
+                          {enabled ? 'Enabled' : 'Disabled'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {tab === 'Audit' && isCompanyAdmin && (
+              <section className="rounded-2xl border border-stone-200 bg-white p-6">
+                <h2 className="flex items-center gap-2 text-xl font-semibold"><ScrollText size={20} className="text-teal-700" /> Organization Audit Logs</h2>
+                <p className="mt-1 text-sm text-slate-600">Only visible to your organization&apos;s Client Admin. Prohori AI cannot view your prompts.</p>
+                <div className="mt-4 space-y-2">
+                  {auditLogs.length === 0 ? (
+                    <p className="text-sm text-slate-500">No audit events recorded yet.</p>
+                  ) : (
+                    auditLogs.map((log) => (
+                      <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 p-3 text-sm">
+                        <div>
+                          <span className="font-semibold text-slate-900">{log.event_type}</span>
+                          <span className="ml-2 text-xs text-slate-500">by {log.user_email}</span>
+                          {log.detail && <p className="text-xs text-slate-600">{log.detail}</p>}
+                        </div>
+                        <span className="text-xs text-slate-400">{log.created_at ? new Date(log.created_at).toLocaleString() : ''}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </section>
+            )}
+
+            {tab === 'Support' && (
+              <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6">
+                <div>
+                  <h2 className="flex items-center gap-2 text-xl font-semibold"><LifeBuoy size={20} className="text-teal-700" /> Dedicated Support</h2>
+                  <p className="mt-2 text-sm text-slate-600">Submit a ticket to your Prohori AI Account Manager or browse help articles.</p>
+                </div>
+                {isCompanyAdmin && (
+                  <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-teal-950">
+                          <KeyRound size={15} /> Consent-Based Technical Support Access
+                        </h3>
+                        <p className="mt-0.5 text-xs text-teal-800">
+                          Grant Prohori AI Admin (CTO) temporary 2-hour diagnostic access to troubleshoot issues.
+                        </p>
+                      </div>
+                      <button type="button" onClick={() => void grantSupportAccess()} className={button}>
+                        Grant 2h Support Access
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-3">
                   <Link to="/support" className={button}>Open Support Center</Link>
                   <Link to="/help" className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold">Browse Help</Link>
                 </div>

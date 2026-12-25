@@ -16,6 +16,10 @@ class CompanyWorkspace(Base):
     plan = Column(String(50), default="team", nullable=False)
     seat_limit = Column(Integer, default=25, nullable=False)
     monthly_quota = Column(Integer, default=50000, nullable=False)
+    allowed_models = Column(Text, default='["nova-lite","groq-llama3","gemini-flash","gpt-4o"]', nullable=False)
+    default_token_limit = Column(Integer, default=100000, nullable=False)
+    approval_status = Column(String(30), default="approved", nullable=False)  # approved | pending | rejected
+    support_access_expires_at = Column(DateTime, nullable=True)
     owner_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     account_manager_email = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -28,6 +32,8 @@ class CompanyMember(Base):
     company_id = Column(UUID(as_uuid=True), ForeignKey("company_workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     role = Column(String(50), default="company_member", nullable=False)  # company_admin | company_member
+    monthly_token_limit = Column(Integer, nullable=True)
+    tokens_used = Column(Integer, default=0, nullable=False)
     joined_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 

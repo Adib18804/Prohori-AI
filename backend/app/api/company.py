@@ -1,8 +1,9 @@
 """Multi-tenant Company Workspace & RBAC API endpoints."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
+import json
 import secrets
-from typing import Optional
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import func
@@ -62,6 +63,8 @@ async def get_company_workspace(
             "email": u.email,
             "username": u.username,
             "role": m.role,
+            "monthly_token_limit": m.monthly_token_limit or ws.default_token_limit,
+            "tokens_used": m.tokens_used or 0,
             "joined_at": m.joined_at.isoformat() if m.joined_at else None,
         }
         for m, u in members_rows
@@ -214,3 +217,120 @@ async def accept_company_invite(
         current_user.role = "company_admin"
     db.commit()
     return {"message": "Joined company workspace successfully."}
+
+
+class UpdateModelsRequest(BaseModel):
+    allowed_models: List[str]
+
+
+class UpdateMemberLimitRequest(BaseModel):
+    monthly_token_limit: int
+
+
+class SupportAccessRequest(BaseModel):
+    enabled: bool
+    hours: int = 2
+
+
+def _require_company_admin(db: Session, user: User) -> CompanyWorkspace:
+    ws = _get_user_workspace(db, user)
+    if not ws:
+        raise HTTPException(status_code=404, detail="No company workspace found.")
+    membership = db.query(CompanyMember).filter(
+        CompanyMember.company_id == ws.id,
+        CompanyMember.user_id == user.id,
+    ).first()
+    is_admin = (
+        ws.owner_user_id == user.id
+        or user.role in ("client_admin", "company_admin")
+        or (membership and membership.role == "company_admin")
+    )
+    if not is_admin:
+        raise HTTPException(status_code=403, detail="Client Admin access required.")
+    return ws
+
+
+@router.put("/models")
+async def update_allowed_models(
+    payload: UpdateModelsRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Client Admin: toggle allowed AI models for the organization."""
+    ws = _require_company_admin(db, current_user)
+    ws.allowed_models = json.dumps(payload.allowed_models)
+    db.commit()
+    return {"allowed_models": payload.allowed_models}
+
+
+@router.put("/members/{user_id}/limit")
+async def update_member_token_limit(
+    user_id: str,
+    payload: UpdateMemberLimitRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Client Admin: set monthly token limit for a specific org member."""
+    ws = _require_company_admin(db, current_user)
+    member = db.query(CompanyMember).filter(
+        CompanyMember.company_id == ws.id,
+        CompanyMember.user_id == user_id,
+    ).first()
+    if not member:
+        raise HTTPException(status_code=404, detail="Member not found in your organization.")
+    member.monthly_token_limit = max(0, payload.monthly_token_limit)
+    db.commit()
+    return {"user_id": user_id, "monthly_token_limit": member.monthly_token_limit}
+
+
+@router.get("/audit")
+async def get_org_audit_logs(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Client Admin: view organization-scoped audit logs (never exposes passwords)."""
+    ws = _require_company_admin(db, current_user)
+    member_ids = [
+        m.user_id
+        for m in db.query(CompanyMember).filter(CompanyMember.company_id == ws.id).all()
+    ]
+    if not member_ids:
+        return {"events": []}
+    events = (
+        db.query(AuditEvent)
+        .filter(AuditEvent.user_id.in_(member_ids))
+        .order_by(AuditEvent.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    return {
+        "events": [
+            {
+                "id": str(e.id),
+                "user_id": str(e.user_id) if e.user_id else None,
+                "event_type": e.event_type,
+                "success": e.success,
+                "created_at": e.created_at.isoformat() if e.created_at else None,
+            }
+            for e in events
+        ]
+    }
+
+
+@router.post("/support-access")
+async def toggle_support_access(
+    payload: SupportAccessRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Client Admin: grant or revoke temporary consent-based support access for Prohori CTO."""
+    ws = _require_company_admin(db, current_user)
+    if payload.enabled:
+        ws.support_access_expires_at = datetime.utcnow() + timedelta(hours=max(1, min(payload.hours, 24)))
+    else:
+        ws.support_access_expires_at = None
+    db.commit()
+    return {
+        "support_access_enabled": ws.support_access_expires_at is not None,
+        "support_access_expires_at": ws.support_access_expires_at.isoformat() if ws.support_access_expires_at else None,
+    }

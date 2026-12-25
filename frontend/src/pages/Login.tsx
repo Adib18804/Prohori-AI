@@ -39,6 +39,9 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
   const [organization, setOrganization] = useState("");
+  const [organizationDomain, setOrganizationDomain] = useState("");
+  const [requestedRole, setRequestedRole] = useState<"user" | "client_admin">("user");
+  const [pendingVerification, setPendingVerification] = useState(false);
   const [useCase, setUseCase] = useState("Security Assessment API");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -90,8 +93,16 @@ export default function Login() {
         : await register(email, username, password, {
             full_name: fullName.trim() || undefined,
             organization: organization.trim() || undefined,
+            organization_domain: organizationDomain.trim() || undefined,
+            requested_role: requestedRole,
             use_case: useCase,
           });
+
+      if (user?.approval_status === "pending") {
+        setPendingVerification(true);
+        setLoading(false);
+        return;
+      }
 
       // Normalise role exactly as AuthContext does.
       const normalizedRole = (user?.role ?? "")
@@ -235,6 +246,37 @@ export default function Login() {
               <>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
+                    <Label htmlFor="requestedRole">Account Type</Label>
+                    <select
+                      id="requestedRole"
+                      value={requestedRole}
+                      onChange={(e) => setRequestedRole(e.target.value as "user" | "client_admin")}
+                      className="flex h-10 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                      <option value="user">Standard User</option>
+                      <option value="client_admin">Company / Client Admin (Requires Approval)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <Label htmlFor="organizationDomain">Company Domain (optional)</Label>
+                    <Input
+                      id="organizationDomain"
+                      type="text"
+                      value={organizationDomain}
+                      onChange={(e) => setOrganizationDomain(e.target.value)}
+                      placeholder="brac.net"
+                    />
+                  </div>
+                </div>
+
+                {pendingVerification && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                    Your Client Admin registration is <strong>pending Super Admin verification</strong>. You will gain access once approved.
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
                     <Label htmlFor="fullName">Full name</Label>
                     <Input
                       id="fullName"
@@ -259,6 +301,37 @@ export default function Login() {
                     />
                   </div>
                 </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="requestedRole">Account Type</Label>
+                    <select
+                      id="requestedRole"
+                      value={requestedRole}
+                      onChange={(e) => setRequestedRole(e.target.value as "user" | "client_admin")}
+                      className="flex h-10 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                      <option value="user">Standard User</option>
+                      <option value="client_admin">Company / Client Admin (Requires Approval)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <Label htmlFor="organizationDomain">Company Domain (optional)</Label>
+                    <Input
+                      id="organizationDomain"
+                      type="text"
+                      value={organizationDomain}
+                      onChange={(e) => setOrganizationDomain(e.target.value)}
+                      placeholder="brac.net"
+                    />
+                  </div>
+                </div>
+
+                {pendingVerification && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                    Your Client Admin registration is <strong>pending Super Admin verification</strong>. You will gain access once approved.
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>

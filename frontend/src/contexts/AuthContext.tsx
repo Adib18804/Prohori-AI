@@ -16,6 +16,7 @@ interface User {
   email: string;
   username: string;
   role: string;
+  approval_status?: string;
   is_active: boolean;
 }
 
@@ -27,7 +28,7 @@ interface AuthContextType {
     email: string,
     username: string,
     password: string,
-    extra?: { full_name?: string; organization?: string; use_case?: string },
+    extra?: { full_name?: string; organization?: string; organization_domain?: string; requested_role?: string; use_case?: string },
   ) => Promise<User>;
   logout: () => void;
   isAuthenticated: boolean;

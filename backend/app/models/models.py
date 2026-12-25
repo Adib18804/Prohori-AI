@@ -23,6 +23,8 @@ class User(Base):
     username = Column(String(100), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=False)
     role = Column(String(50), default="user", nullable=False)
+    approval_status = Column(String(30), default="approved", nullable=False)  # approved | pending | rejected
+    requested_role = Column(String(50), nullable=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -47,7 +49,7 @@ class User(Base):
     violation_logs = relationship("ViolationLog", back_populates="user", cascade="all, delete-orphan")
 
     __table_args__ = (
-        CheckConstraint("role IN ('user', 'admin', 'super_admin')", name="check_user_role"),
+        CheckConstraint("role IN ('user', 'admin', 'super_admin', 'prohori_admin', 'client_admin')", name="check_user_role"),
     )
 
 

@@ -66,6 +66,16 @@ def init_db():
                 "ALTER TABLE gateway_usage "
                 "ADD COLUMN IF NOT EXISTS estimated_cost_usd NUMERIC(14, 8)"
             ))
+            connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) NOT NULL DEFAULT 'approved'"))
+            connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS requested_role VARCHAR(30)"))
+            connection.execute(text("ALTER TABLE users DROP CONSTRAINT IF EXISTS check_user_role"))
+            connection.execute(text("ALTER TABLE users ADD CONSTRAINT check_user_role CHECK (role IN ('user', 'developer', 'admin', 'super_admin', 'prohori_admin', 'client_admin'))"))
+            connection.execute(text("ALTER TABLE company_workspaces ADD COLUMN IF NOT EXISTS allowed_models JSONB"))
+            connection.execute(text("ALTER TABLE company_workspaces ADD COLUMN IF NOT EXISTS default_token_limit INTEGER DEFAULT 100000"))
+            connection.execute(text("ALTER TABLE company_workspaces ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) NOT NULL DEFAULT 'approved'"))
+            connection.execute(text("ALTER TABLE company_workspaces ADD COLUMN IF NOT EXISTS support_access_expires_at TIMESTAMPTZ"))
+            connection.execute(text("ALTER TABLE company_members ADD COLUMN IF NOT EXISTS monthly_token_limit INTEGER"))
+            connection.execute(text("ALTER TABLE company_members ADD COLUMN IF NOT EXISTS tokens_used INTEGER NOT NULL DEFAULT 0"))
         logger.info("Database initialized successfully")
     except Exception as e:
         logger.error("Failed to initialize database", exc_info=e)

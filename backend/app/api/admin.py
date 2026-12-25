@@ -20,8 +20,8 @@ router = APIRouter()
 
 
 def require_admin(current_user: User = Depends(get_current_user)):
-    """Require admin or super_admin role"""
-    if current_user.role not in ['admin', 'super_admin']:
+    """Require admin, prohori_admin, or super_admin role"""
+    if current_user.role not in ['admin', 'prohori_admin', 'super_admin']:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required"
@@ -1052,3 +1052,131 @@ async def admin_revoke_gateway_key(
     ))
     db.commit()
     return {"status": "revoked", "id": str(key.id)}
+
+
+@router.get("/pending-admins")
+async def list_pending_admins(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_super_admin),
+):
+    """List pending Client Admin registration requests for Super Admin approval."""
+    from app.models.company import CompanyWorkspace
+
+    pending_users = (
+        db.query(User)
+        .filter(User.approval_status == "pending")
+        .order_by(User.created_at.desc())
+        .all()
+    )
+    results = []
+    for u in pending_users:
+        ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.owner_user_id == u.id).first()
+        results.append({
+            "id": str(u.id),
+            "email": u.email,
+            "username": u.username,
+            "requested_role": u.requested_role or "client_admin",
+            "approval_status": u.approval_status,
+            "created_at": u.created_at.isoformat() if u.created_at else None,
+            "organization": {
+                "id": str(ws.id),
+                "name": ws.name,
+                "domain": ws.domain,
+                "plan": ws.plan,
+            } if ws else None,
+        })
+    return {"pending_admins": results}
+
+
+@router.post("/pending-admins/{user_id}/approve")
+async def approve_pending_admin(
+    user_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_super_admin),
+):
+    """Approve a pending Client Admin registration."""
+    from app.models.company import CompanyWorkspace
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.approval_status = "approved"
+    user.role = user.requested_role or "client_admin"
+
+    ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.owner_user_id == user.id).first()
+    if ws:
+        ws.approval_status = "approved"
+
+    db.add(AuditEvent(
+        event_type="admin.client_admin.approved",
+        event_data={"user_id": str(user.id), "email": user.email, "approved_by": admin.email},
+        success=True,
+    ))
+    db.commit()
+    return {"status": "approved", "user_id": str(user.id), "role": user.role}
+
+
+@router.post("/pending-admins/{user_id}/reject")
+async def reject_pending_admin(
+    user_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_super_admin),
+):
+    """Reject a pending Client Admin registration."""
+    from app.models.company import CompanyWorkspace
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.approval_status = "rejected"
+
+    ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.owner_user_id == user.id).first()
+    if ws:
+        ws.approval_status = "rejected"
+
+    db.add(AuditEvent(
+        event_type="admin.client_admin.rejected",
+        event_data={"user_id": str(user.id), "email": user.email, "rejected_by": admin.email},
+        success=True,
+    ))
+    db.commit()
+    return {"status": "rejected", "user_id": str(user.id)}
+
+
+@router.put("/users/{user_id}/role")
+async def update_user_role(
+    user_id: str,
+    payload: dict,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_super_admin),
+):
+    """Super Admin can assign or promote a user's role (user, client_admin, prohori_admin, admin)."""
+    new_role = str(payload.get("role", "")).strip()
+    allowed_roles = {"user", "client_admin", "prohori_admin", "admin"}
+    if new_role not in allowed_roles:
+        raise HTTPException(status_code=400, detail=f"Invalid role. Allowed: {', '.join(sorted(allowed_roles))}")
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.role == "super_admin":
+        raise HTTPException(status_code=400, detail="Cannot change super_admin role")
+
+    old_role = user.role
+    user.role = new_role
+    if new_role in {"client_admin", "prohori_admin", "admin"}:
+        user.approval_status = "approved"
+
+    db.add(AuditEvent(
+        event_type="admin.user.role_updated",
+        event_data={
+            "user_id": str(user.id),
+            "email": user.email,
+            "old_role": old_role,
+            "new_role": new_role,
+            "updated_by": admin.email,
+        },
+        success=True,
+    ))
+    db.commit()
+    return {"status": "ok", "user_id": str(user.id), "role": user.role}

@@ -12,6 +12,7 @@ import structlog
 from app.config import get_settings
 from app.database import get_db
 from app.models import AuditEvent, User
+from app.models.company import CompanyMember, CompanyWorkspace
 from app.models.product import ProductNotification
 from app.api.deps import get_current_user_allow_suspended
 from app.services.auth_service import AuthService
@@ -27,6 +28,8 @@ class RegisterRequest(BaseModel):
     password: str
     full_name: str | None = None
     organization: str | None = None
+    organization_domain: str | None = None
+    requested_role: str | None = None  # "user" | "client_admin"
     use_case: str | None = None
 
 
@@ -63,6 +66,7 @@ async def get_me(current_user: User = Depends(get_current_user_allow_suspended))
             "email": current_user.email,
             "username": current_user.username,
             "role": current_user.role,
+            "approval_status": getattr(current_user, "approval_status", "approved"),
             "is_active": current_user.is_active,
             "warnings_count": current_user.warnings_count or 0,
             "last_warning_at": current_user.last_warning_at,
@@ -88,17 +92,34 @@ async def register(request: RegisterRequest, db: Session = Depends(get_db)):
             detail="User with this email or username already exists"
         )
     
+    is_client_admin_request = request.requested_role == "client_admin"
     # Create new user
     user = User(
         email=request.email,
         username=request.username,
         password_hash=AuthService.get_password_hash(request.password),
-        role="user"
+        role="user",
+        approval_status="pending" if is_client_admin_request else "approved",
+        requested_role="client_admin" if is_client_admin_request else None,
     )
     
     db.add(user)
     db.commit()
     db.refresh(user)
+
+    if is_client_admin_request and request.organization:
+        ws = CompanyWorkspace(
+            name=request.organization.strip(),
+            domain=(request.organization_domain or "").strip() or None,
+            plan="team",
+            owner_user_id=user.id,
+            approval_status="pending",
+        )
+        db.add(ws)
+        db.commit()
+        db.refresh(ws)
+        db.add(CompanyMember(company_id=ws.id, user_id=user.id, role="company_admin"))
+        db.commit()
     
     # Generate access & refresh tokens
     access_token = AuthService.create_access_token(str(user.id))
@@ -115,6 +136,7 @@ async def register(request: RegisterRequest, db: Session = Depends(get_db)):
             "email": user.email,
             "username": user.username,
             "role": user.role,
+            "approval_status": getattr(user, "approval_status", "approved"),
             "is_active": user.is_active
         }
     }
@@ -275,6 +297,7 @@ async def refresh_access_token(
             "email": user.email,
             "username": user.username,
             "role": user.role,
+            "approval_status": getattr(user, "approval_status", "approved"),
             "is_active": user.is_active,
         },
     }
@@ -358,6 +381,7 @@ async def login(request: LoginRequest, db: Session = Depends(get_db)):
             "email": user.email,
             "username": user.username,
             "role": user.role,
+            "approval_status": getattr(user, "approval_status", "approved"),
             "is_active": user.is_active
         }
     }
@@ -518,6 +542,7 @@ async def refresh_access_token(
             "email": user.email,
             "username": user.username,
             "role": user.role,
+            "approval_status": getattr(user, "approval_status", "approved"),
             "is_active": user.is_active,
         },
     }
