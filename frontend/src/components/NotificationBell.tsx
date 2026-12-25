@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Bell, Check, ExternalLink } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,7 +24,31 @@ export default function NotificationBell({ placement = 'down' }: NotificationBel
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ top?: number; bottom?: number; left: number }>({
+    top: 64,
+    left: 16,
+  });
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  const updatePosition = useCallback(() => {
+    const btn = buttonRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const popoverWidth = Math.min(320, window.innerWidth - 24);
+    const margin = 10;
+
+    if (placement === 'up') {
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - popoverWidth - 12));
+      setCoords({ bottom: window.innerHeight - rect.top + margin, left });
+    } else if (placement === 'right') {
+      const left = Math.min(rect.right + margin, window.innerWidth - popoverWidth - 12);
+      setCoords({ bottom: Math.max(12, window.innerHeight - rect.bottom), left: Math.max(12, left) });
+    } else {
+      const left = Math.max(12, Math.min(rect.right - popoverWidth, window.innerWidth - popoverWidth - 12));
+      setCoords({ top: rect.bottom + margin, left });
+    }
+  }, [placement]);
 
   const refresh = useCallback(async () => {
     if (!token) {
@@ -56,21 +81,32 @@ export default function NotificationBell({ placement = 'down' }: NotificationBel
 
   useEffect(() => {
     if (!open) return;
+    updatePosition();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
     const onClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        buttonRef.current &&
+        !buttonRef.current.contains(target) &&
+        popoverRef.current &&
+        !popoverRef.current.contains(target)
+      ) {
         setOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
     document.addEventListener('mousedown', onClickOutside);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
       document.removeEventListener('mousedown', onClickOutside);
     };
-  }, [open]);
+  }, [open, updatePosition]);
 
   const acknowledge = async (id: string) => {
     if (!token) return;
@@ -93,20 +129,20 @@ export default function NotificationBell({ placement = 'down' }: NotificationBel
   const unread = unreadItems.length;
   const hasUnreadWarning = unreadItems.some((i) => i.kind === 'warning');
 
-  const popoverPosition =
-    placement === 'up'
-      ? 'bottom-full left-0 mb-2'
-      : placement === 'right'
-      ? 'bottom-0 left-full ml-2'
-      : 'top-full right-0 mt-2';
-
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => {
-          setOpen((prev) => !prev);
-          if (!open) void refresh();
+          setOpen((prev) => {
+            const next = !prev;
+            if (next) {
+              updatePosition();
+              void refresh();
+            }
+            return next;
+          });
         }}
         aria-label={`Notifications, ${unread} unread`}
         aria-expanded={open}
@@ -128,89 +164,96 @@ export default function NotificationBell({ placement = 'down' }: NotificationBel
         )}
       </button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Notifications"
-          className={cn(
-            'fixed left-3 right-3 z-[80] w-auto rounded-2xl border border-stone-200 bg-white shadow-xl sm:absolute sm:left-auto sm:right-auto sm:w-80',
-            popoverPosition,
-          )}
-        >
-          <div className="flex items-center justify-between border-b border-stone-100 px-3.5 py-2.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-              Notifications {unread > 0 ? `(${unread})` : ''}
-            </span>
-            <Link
-              to="/notifications"
-              onClick={() => setOpen(false)}
-              className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-800"
-            >
-              View all <ExternalLink className="h-3 w-3" />
-            </Link>
-          </div>
+      {open &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            role="dialog"
+            aria-label="Notifications"
+            style={{
+              position: 'fixed',
+              top: coords.top !== undefined ? `${coords.top}px` : undefined,
+              bottom: coords.bottom !== undefined ? `${coords.bottom}px` : undefined,
+              left: `${coords.left}px`,
+              width: 'min(320px, calc(100vw - 24px))',
+            }}
+            className="z-[9999] rounded-2xl border border-stone-200 bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-stone-100 px-3.5 py-2.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Notifications {unread > 0 ? `(${unread})` : ''}
+              </span>
+              <Link
+                to="/notifications"
+                onClick={() => setOpen(false)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-800"
+              >
+                View all <ExternalLink className="h-3 w-3" />
+              </Link>
+            </div>
 
-          <div className="max-h-72 divide-y divide-stone-100 overflow-y-auto">
-            {items.length === 0 ? (
-              <p className="px-4 py-6 text-center text-xs text-slate-500">
-                No notifications yet.
-              </p>
-            ) : (
-              items.slice(0, 8).map((n) => {
-                const isWarning = n.kind === 'warning';
-                return (
-                  <div
-                    key={n.id}
-                    className={cn(
-                      'px-3.5 py-2.5 text-xs transition-colors',
-                      !n.read && isWarning
-                        ? 'bg-amber-50/80'
-                        : !n.read
-                        ? 'bg-teal-50/40'
-                        : 'bg-white',
-                    )}
-                  >
-                    <div className="flex items-start gap-2">
-                      {isWarning && (
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+            <div className="max-h-72 divide-y divide-stone-100 overflow-y-auto">
+              {items.length === 0 ? (
+                <p className="px-4 py-6 text-center text-xs text-slate-500">
+                  No notifications yet.
+                </p>
+              ) : (
+                items.slice(0, 8).map((n) => {
+                  const isWarning = n.kind === 'warning';
+                  return (
+                    <div
+                      key={n.id}
+                      className={cn(
+                        'px-3.5 py-2.5 text-xs transition-colors',
+                        !n.read && isWarning
+                          ? 'bg-amber-50/80'
+                          : !n.read
+                          ? 'bg-teal-50/40'
+                          : 'bg-white',
                       )}
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-slate-900">{n.title}</p>
-                        {n.body && (
-                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-slate-600">
-                            {n.body}
-                          </p>
+                    >
+                      <div className="flex items-start gap-2">
+                        {isWarning && (
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
                         )}
-                        <div className="mt-1.5 flex items-center justify-between gap-2">
-                          <span className="text-[10px] text-slate-400">
-                            {new Date(n.created_at).toLocaleDateString()}
-                          </span>
-                          {!n.read && (
-                            <button
-                              type="button"
-                              disabled={busyId === n.id}
-                              onClick={() => void acknowledge(n.id)}
-                              className={cn(
-                                'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-50',
-                                isWarning
-                                  ? 'bg-amber-600 text-white hover:bg-amber-700'
-                                  : 'bg-teal-50 text-teal-700 hover:bg-teal-100',
-                              )}
-                            >
-                              <Check className="h-3 w-3" />
-                              {isWarning ? 'Acknowledge' : 'Mark read'}
-                            </button>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-slate-900">{n.title}</p>
+                          {n.body && (
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-slate-600">
+                              {n.body}
+                            </p>
                           )}
+                          <div className="mt-1.5 flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-slate-400">
+                              {new Date(n.created_at).toLocaleDateString()}
+                            </span>
+                            {!n.read && (
+                              <button
+                                type="button"
+                                disabled={busyId === n.id}
+                                onClick={() => void acknowledge(n.id)}
+                                className={cn(
+                                  'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-50',
+                                  isWarning
+                                    ? 'bg-amber-600 text-white hover:bg-amber-700'
+                                    : 'bg-teal-50 text-teal-700 hover:bg-teal-100',
+                                )}
+                              >
+                                <Check className="h-3 w-3" />
+                                {isWarning ? 'Acknowledge' : 'Mark read'}
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
+                  );
+                })
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

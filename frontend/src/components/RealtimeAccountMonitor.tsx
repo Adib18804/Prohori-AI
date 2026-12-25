@@ -34,9 +34,24 @@ export default function RealtimeAccountMonitor() {
     fetch(`${API_BASE_URL}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((payload) => {
+      .then(async (res) => {
+        const payload = await res.json().catch(() => null);
         if (!active || !payload) return;
+
+        if (res.status === 403 && payload?.detail?.code === 'account_suspended') {
+          const d = payload.detail;
+          setSuspension({
+            account_status: d.account_status === 'permanent' ? 'permanent' : 'temporary',
+            message: d.message,
+            reason: d.reason || 'Security policy violation',
+            started_at: d.started_at || null,
+            ends_at: d.ends_at || null,
+            appeal_note: d.appeal_note || 'If you believe this decision is an error, submit an appeal via Support.',
+          });
+          return;
+        }
+        if (!res.ok) return;
+
         const u = payload.user ?? payload;
         const bannedUntil = u.banned_until ? new Date(u.banned_until) : null;
         const isSuspended =
@@ -133,6 +148,19 @@ export default function RealtimeAccountMonitor() {
             navigate('/login', { replace: true });
           }}
         />
+      </div>
+    );
+  }
+
+  if (suspension && allowAppealRoute) {
+    return (
+      <div className="fixed bottom-4 right-4 z-[95] max-w-sm rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-950 shadow-lg">
+        <p className="font-semibold">
+          {suspension.account_status === 'permanent' ? 'Account Permanently Suspended' : 'Account Temporarily Suspended'}
+        </p>
+        <p className="mt-0.5 text-red-900/90">
+          You can submit or track a support ticket here to appeal this decision.
+        </p>
       </div>
     );
   }

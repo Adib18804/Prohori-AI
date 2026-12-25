@@ -7,7 +7,6 @@ import ChatHeader from '@/components/chat/ChatHeader';
 import ChatMessages from '@/components/chat/ChatMessages';
 import ChatInput from '@/components/chat/ChatInput';
 import DebatePanel from '@/components/chat/DebatePanel';
-import WarningCard from '@/components/chat/WarningCard';
 import { useConversations } from '@/hooks/useConversations';
 import { useChat } from '@/hooks/useChat';
 import { useOpenWorkspaceNavigation } from '@/contexts/WorkspaceNavigationContext';
@@ -26,7 +25,7 @@ export default function Chat() {
   }, [user?.role, navigate]);
   const openWorkspaceNavigation = useOpenWorkspaceNavigation();
   const { conversations, activeId, createConversation, selectConversation } = useConversations();
-  const { messages, isLoading, debate, trustStatus, sendMessage, clearTrustStatus } = useChat(activeId);
+  const { messages, isLoading, debate, trustStatus, sendMessage } = useChat(activeId);
   const [showConvList, setShowConvList] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -122,8 +121,6 @@ export default function Chat() {
   // Check if user is banned
   const bannedUntil = accountStatus?.banned_until || trustStatus?.banned_until || null;
   const isCurrentlyBanned = trustStatus?.action === 'banned' || Boolean(bannedUntil && (Number.isNaN(Date.parse(bannedUntil)) || new Date(bannedUntil).getTime() > Date.now()));
-  const warningCount = Math.max(accountStatus?.warnings_count ?? 0, trustStatus?.warnings_count ?? 0);
-  const warningLimit = 3;
 
   const activeConversation = conversations.find((c) => c.id === activeId);
 
@@ -174,8 +171,8 @@ export default function Chat() {
           showDebatePanel={showDebatePanel}
         />
 
-        {/* Warning Card */}
-        {isCurrentlyBanned ? (
+        {/* Suspension Banner (warnings are shown exclusively inside Notifications) */}
+        {isCurrentlyBanned && (
           <div
             role="alert"
             className={`mx-3 mt-3 rounded-xl border p-4 sm:mx-4 ${
@@ -187,16 +184,9 @@ export default function Chat() {
             <p className="font-semibold">{!bannedUntil || new Date(bannedUntil).getFullYear() >= 9999 ? 'Account permanently suspended' : 'Account temporarily suspended'}</p>
             <p className="mt-1 break-words text-sm">Reason: {accountStatus?.ban_reason || trustStatus?.reason || 'Security policy violation'}</p>
             {bannedUntil && new Date(bannedUntil).getFullYear() < 9999 && <p className="mt-1 text-sm">Suspension ends: {new Date(bannedUntil).toLocaleString()}</p>}
-            <Link to="/support" className="mt-2 inline-block text-sm font-semibold underline underline-offset-4">Contact support or appeal</Link>
-          </div>
-        ) : (trustStatus?.action === 'warning' || warningCount > 0) && (
-          <div className="shrink-0 px-3 pt-3 sm:px-4 sm:pt-4">
-            <WarningCard
-              warningsCount={warningCount || 1}
-              warningsLeft={trustStatus?.warnings_left ?? Math.max(0, warningLimit - warningCount)}
-              reason={trustStatus?.reason || 'Your message was flagged as potentially malicious'}
-              onUnderstood={clearTrustStatus}
-            />
+            <Link to="/support" className="mt-2.5 inline-flex items-center rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-800">
+              Submit Support Ticket / Appeal
+            </Link>
           </div>
         )}
 
@@ -230,13 +220,11 @@ export default function Chat() {
 
         <ChatInput
           onSend={sendMessage}
-          disabled={isCurrentlyBanned || (!!trustStatus && trustStatus.action !== 'ok')}
+          disabled={isCurrentlyBanned}
           isLoading={isLoading}
           placeholder={
             isCurrentlyBanned
-              ? 'You are banned. You cannot send messages.'
-              : trustStatus?.action === 'warning'
-              ? 'Warning active - Be careful with your messages...'
+              ? 'Account suspended. Use Support to submit an appeal.'
               : 'Type a message...'
           }
         />

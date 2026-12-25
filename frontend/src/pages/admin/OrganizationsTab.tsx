@@ -75,7 +75,7 @@ interface OrgDiagnostics {
 }
 
 export default function OrganizationsTab() {
-  const { user, logout } = useAuth();
+  const { user, token, logout } = useAuth();
   const [orgs, setOrgs] = useState<ClientOrg[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -87,13 +87,16 @@ export default function OrganizationsTab() {
   const [diagnostics, setDiagnostics] = useState<OrgDiagnostics | null>(null);
   const [diagLoading, setDiagLoading] = useState(false);
 
-  const authHeaders = () => ({
-    Authorization: `Bearer ${localStorage.getItem('prohori_token') || ''}`,
-    'Content-Type': 'application/json',
-  });
+  const authHeaders = () => {
+    const activeToken = token || localStorage.getItem('token') || '';
+    return {
+      Authorization: `Bearer ${activeToken}`,
+      'Content-Type': 'application/json',
+    };
+  };
 
-  const loadOrganizations = async (query = search) => {
-    setLoading(true);
+  const loadOrganizations = async (query = search, silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
@@ -112,15 +115,20 @@ export default function OrganizationsTab() {
       const data = await res.json();
       setOrgs(data.organizations || []);
     } catch (err: any) {
-      setError(err?.message || 'Could not load client organizations.');
+      if (!silent) setError(err?.message || 'Could not load client organizations.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadOrganizations('');
-  }, []);
+    if (!token && !localStorage.getItem('token')) return;
+    loadOrganizations(search);
+    const interval = setInterval(() => {
+      loadOrganizations(search, true);
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [token]);
 
   const handleAssignToMe = async (org: ClientOrg) => {
     if (!user?.email) return;

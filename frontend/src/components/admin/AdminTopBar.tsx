@@ -32,10 +32,10 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
 
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-stone-200 bg-[#f3f2ee] px-3 sm:h-20 sm:gap-4 sm:px-6 lg:gap-6">
-      {/* Opens the same profile navigation on every screen size. */}
+      {/* Mobile menu button — hidden on desktop where the sidebar is always visible */}
       <button
         onClick={onMenuClick}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-white"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-white lg:hidden"
         aria-label="Open profile and admin navigation"
       >
         <Menu className="h-5 w-5" />
