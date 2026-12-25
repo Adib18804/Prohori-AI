@@ -117,23 +117,34 @@ async def get_company_workspace(
         for m, u in members_rows
     ]
 
-    invites_rows = (
-        db.query(CompanyInvite)
-        .filter(CompanyInvite.company_id == ws.id)
-        .order_by(CompanyInvite.created_at.desc())
-        .all()
+    is_company_admin = (
+        ws.owner_user_id == current_user.id
+        or current_user.role in ("super_admin", "client_admin")
+        or any(
+            m.user_id == current_user.id and m.role == "company_admin"
+            for m, _ in members_rows
+        )
     )
-    invites = [
-        {
-            "id": str(inv.id),
-            "email": inv.email,
-            "role": inv.role,
-            "status": inv.status,
-            "token": inv.token,
-            "created_at": inv.created_at.isoformat() if inv.created_at else None,
-        }
-        for inv in invites_rows
-    ]
+
+    invites = []
+    if is_company_admin:
+        invites_rows = (
+            db.query(CompanyInvite)
+            .filter(CompanyInvite.company_id == ws.id)
+            .order_by(CompanyInvite.created_at.desc())
+            .all()
+        )
+        invites = [
+            {
+                "id": str(inv.id),
+                "email": inv.email,
+                "role": inv.role,
+                "status": inv.status,
+                "token": inv.token,
+                "created_at": inv.created_at.isoformat() if inv.created_at else None,
+            }
+            for inv in invites_rows
+        ]
 
     member_ids = [u.id for _, u in members_rows] or [current_user.id]
     total_requests = (

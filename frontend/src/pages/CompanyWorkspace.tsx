@@ -270,7 +270,11 @@ export default function CompanyWorkspace() {
           <Building2 size={18} /> Multi-Tenant Company Workspace
         </p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight">
-          {data.workspace ? data.workspace.name : 'Create your Company Workspace'}
+          {data.workspace
+            ? data.workspace.name
+            : user?.role === 'user'
+            ? 'Company Workspace'
+            : 'Create your Company Workspace'}
         </h1>
         <p className="mt-1 text-sm text-slate-600">
           Role: <span className="font-semibold text-teal-800">{user?.role || 'user'}</span>
@@ -317,19 +321,28 @@ export default function CompanyWorkspace() {
               </div>
             )}
 
-            <form onSubmit={createWorkspace} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-              <h2 className="text-xl font-semibold">Set up your organization</h2>
-              <p className="text-sm text-slate-600">Create a shared workspace for your team, invite members via email or link, and track company-wide AI security usage.</p>
-              <label className="block text-sm font-medium">
-                Company Name
-                <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Acme FinTech Ltd." className={input} />
-              </label>
-              <label className="block text-sm font-medium">
-                Company Domain (optional)
-                <input maxLength={120} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="e.g. acme.com" className={input} />
-              </label>
-              <button className={button}>Create Company Workspace</button>
-            </form>
+            {user?.role !== 'user' ? (
+              <form onSubmit={createWorkspace} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+                <h2 className="text-xl font-semibold">Set up your organization</h2>
+                <p className="text-sm text-slate-600">Create a shared workspace for your team, invite members via link, and track company-wide AI security usage.</p>
+                <label className="block text-sm font-medium">
+                  Company Name
+                  <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Acme FinTech Ltd." className={input} />
+                </label>
+                <label className="block text-sm font-medium">
+                  Company Domain (optional)
+                  <input maxLength={120} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="e.g. acme.com" className={input} />
+                </label>
+                <button className={button}>Create Company Workspace</button>
+              </form>
+            ) : !data.discovered_workspace ? (
+              <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+                <h2 className="text-lg font-semibold text-slate-900">No Organization Workspace Linked</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Ask your Company Admin for a shareable workspace join link, or wait until your organization registers your email domain.
+                </p>
+              </div>
+            ) : null}
             {latestJoinLink && (
               <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/70 p-3">
                 <p className="text-xs font-semibold text-teal-900">
@@ -402,44 +415,48 @@ export default function CompanyWorkspace() {
 
             {tab === 'Team' && (
               <section className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6">
-                <div>
-                  <h2 className="flex items-center gap-2 text-xl font-semibold"><MailPlus size={20} className="text-teal-700" /> Create Join Link</h2>
-                  <p className="text-sm text-slate-600">Generate a shareable workspace join link (WhatsApp / Slack / Teams). Users with matching domain can join in real time.</p>
-                </div>
-                <form onSubmit={createJoinLink} className="grid gap-3 sm:grid-cols-2">
-                  <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as 'company_member' | 'company_admin')} className="rounded-xl border border-stone-300 bg-white p-3 text-sm">
-                    <option value="company_member">Company Member</option>
-                    <option value="company_admin">Company Admin</option>
-                  </select>
-                  <button className={button}>Create Join Link</button>
-                </form>
-            {latestJoinLink && (
-              <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/70 p-3">
-                <p className="text-xs font-semibold text-teal-900">
-                  Shareable Join Link (WhatsApp / Email):
-                </p>
-                <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <input
-                    type="text"
-                    readOnly
-                    value={latestJoinLink}
-                    onClick={(e) => (e.target as HTMLInputElement).select()}
-                    className="flex-1 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs text-slate-700"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(latestJoinLink);
-                      setCopiedLatestLink(true);
-                      setTimeout(() => setCopiedLatestLink(false), 2000);
-                    }}
-                    className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
-                  >
-                    {copiedLatestLink ? 'Copied!' : 'Copy Link'}
-                  </button>
-                </div>
-              </div>
-            )}
+                {isCompanyAdmin && (
+                  <>
+                    <div>
+                      <h2 className="flex items-center gap-2 text-xl font-semibold"><MailPlus size={20} className="text-teal-700" /> Create Join Link</h2>
+                      <p className="text-sm text-slate-600">Generate a shareable workspace join link (WhatsApp / Slack / Teams). Users with matching domain can join in real time.</p>
+                    </div>
+                    <form onSubmit={createJoinLink} className="grid gap-3 sm:grid-cols-2">
+                      <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as 'company_member' | 'company_admin')} className="rounded-xl border border-stone-300 bg-white p-3 text-sm">
+                        <option value="company_member">Company Member</option>
+                        <option value="company_admin">Company Admin</option>
+                      </select>
+                      <button className={button}>Create Join Link</button>
+                    </form>
+                    {latestJoinLink && (
+                      <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/70 p-3">
+                        <p className="text-xs font-semibold text-teal-900">
+                          Shareable Join Link (WhatsApp / Email):
+                        </p>
+                        <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                          <input
+                            type="text"
+                            readOnly
+                            value={latestJoinLink}
+                            onClick={(e) => (e.target as HTMLInputElement).select()}
+                            className="flex-1 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs text-slate-700"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(latestJoinLink);
+                              setCopiedLatestLink(true);
+                              setTimeout(() => setCopiedLatestLink(false), 2000);
+                            }}
+                            className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                          >
+                            {copiedLatestLink ? 'Copied!' : 'Copy Link'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
 
                 <div className="space-y-2">
                   <h3 className="text-sm font-semibold text-slate-700">Active Members ({data.members.length})</h3>
@@ -477,16 +494,17 @@ export default function CompanyWorkspace() {
                   ))}
                 </div>
 
-                {data.invites.length > 0 && (
+                {isCompanyAdmin && data.invites.length > 0 && (
                   <div className="space-y-2">
                     <h3 className="text-sm font-semibold text-slate-700">Invitations & Join Requests</h3>
                     {data.invites.map((inv) => {
-                      const isUnclaimedJoinLink = inv.email.startsWith('join-link-') && inv.status === 'pending';
+                      const isJoinLinkEntry = inv.email.startsWith('join-link-');
+                      const isUnclaimedJoinLink = isJoinLinkEntry && inv.status === 'pending';
                       return (
                       <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 p-3 text-sm">
                         <div>
                           <span className="font-medium text-slate-800">
-                            {isUnclaimedJoinLink ? 'Shareable Join Link' : inv.email}
+                            {isJoinLinkEntry ? 'Shareable Join Link' : inv.email}
                           </span>
                           <span className="ml-2 text-xs text-slate-500">({inv.role})</span>
                         </div>
