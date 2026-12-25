@@ -154,6 +154,9 @@ async def get_company_workspace(
         or 0
     )
 
+    total_tokens_used = sum((m.tokens_used or 0) for m, _ in members_rows)
+    token_pool_total = (ws.monthly_quota or 50000) * 20
+
     return {
         "workspace": {
             "id": str(ws.id),
@@ -172,6 +175,8 @@ async def get_company_workspace(
             "seat_limit": ws.seat_limit,
             "requests_used": total_requests,
             "monthly_quota": ws.monthly_quota,
+            "token_pool_used": total_tokens_used,
+            "token_pool_total": token_pool_total,
         },
     }
 
@@ -590,4 +595,27 @@ async def toggle_support_access(
     return {
         "support_access_enabled": ws.support_access_expires_at is not None,
         "support_access_expires_at": ws.support_access_expires_at.isoformat() if ws.support_access_expires_at else None,
+    }
+
+
+class TokenTopUpRequest(BaseModel):
+    tokens: int = 500000
+
+
+@router.post("/tokens/topup")
+async def topup_organization_tokens(
+    payload: TokenTopUpRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Client Admin: add tokens to the shared organization token pool (Demo Billing)."""
+    ws = _require_company_admin(db, current_user)
+    added_tokens = max(100000, min(payload.tokens, 10_000_000))
+    ws.monthly_quota = (ws.monthly_quota or 50000) + (added_tokens // 20)
+    db.commit()
+    db.refresh(ws)
+    return {
+        "message": f"Added {added_tokens:,} tokens to {ws.name}'s shared token pool.",
+        "token_pool_total": ws.monthly_quota * 20,
+        "monthly_quota": ws.monthly_quota,
     }

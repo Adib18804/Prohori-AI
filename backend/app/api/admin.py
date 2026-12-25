@@ -581,16 +581,24 @@ async def get_live_alerts(
         logger.error("get_live_alerts query failed", exc_info=exc)
         return {"alerts": [], "count": 0}
 
+    from app.models.company import CompanyMember
+    org_user_ids = {
+        uid for (uid,) in db.query(CompanyMember.user_id).distinct().all()
+    }
+
     alerts = []
     for inc, verdict, req, owner in results:
         try:
-            # Redact prompt — keep first 80 chars
-            raw_prompt = req.original_prompt or ""
-            redacted_prompt = (
-                raw_prompt[:80] + "…[redacted]"
-                if len(raw_prompt) > 80
-                else raw_prompt
-            )
+            # Zero-Access Client Privacy: never expose raw prompts from client organizations
+            if owner.id in org_user_ids:
+                redacted_prompt = "[Protected Organization Prompt — Visible only to Client Admin]"
+            else:
+                raw_prompt = req.original_prompt or ""
+                redacted_prompt = (
+                    raw_prompt[:80] + "…[redacted]"
+                    if len(raw_prompt) > 80
+                    else raw_prompt
+                )
 
             # Best-effort primary attack type
             attack_types: list = verdict.attack_types or []

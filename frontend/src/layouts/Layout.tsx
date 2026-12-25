@@ -50,12 +50,14 @@ export default function Layout() {
     return <Navigate to="/admin" replace />;
   }
 
-  const canViewDeveloperPortal = isAdmin || isSuperAdmin || user?.role === 'developer';
+  const isClientAdmin = user?.role === 'client_admin';
+  const homeHref = isClientAdmin ? '/company-workspace' : '/chat';
+  const canViewDeveloperPortal = isAdmin || isSuperAdmin || isClientAdmin || user?.role === 'developer';
 
   const navigation = [
-    { name: 'Protected Chat', href: '/chat', icon: MessagesSquare },
+    ...(!isClientAdmin ? [{ name: 'Protected Chat', href: '/chat', icon: MessagesSquare }] : []),
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Company workspace', href: '/company-workspace', icon: Building2 },
+    { name: isClientAdmin ? 'Organization Console' : 'Company workspace', href: '/company-workspace', icon: Building2 },
     { name: 'Developer portal', href: '/developers', icon: Code2, developerOnly: true },
     { name: 'Incidents', href: '/incidents', icon: AlertTriangle, adminOnly: true },
     { name: 'Admin Panel', href: '/admin', icon: ShieldCheck, superAdminOnly: true },
@@ -76,8 +78,8 @@ export default function Layout() {
   const Drawer = (
     <aside className="flex h-full w-full flex-col border-r border-stone-200 bg-[#f3f2ee] text-slate-900 shadow-2xl">
       <div className="flex h-[4.5rem] items-center justify-between border-b border-stone-200 px-4">
-        <Link to="/chat" className="group" onClick={() => setMenuOpen(false)}>
-          <ProhoriBrand size="md" subtitle="Security workspace" />
+        <Link to={homeHref} className="group" onClick={() => setMenuOpen(false)}>
+          <ProhoriBrand size="md" subtitle={isClientAdmin ? 'Organization console' : 'Security workspace'} />
         </Link>
         <button type="button" onClick={() => setMenuOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-white" aria-label="Close navigation"><X className="h-5 w-5" /></button>
       </div>
@@ -163,7 +165,7 @@ export default function Layout() {
     <RealtimeAccountMonitor />
     {/* Narrow profile rail keeps the workspace focused; the profile opens all navigation. */}
     <aside className={`${isChatRoute ? 'hidden' : 'hidden md:flex'} h-full w-[4.5rem] shrink-0 flex-col items-center border-r border-stone-200 bg-[#f3f2ee] py-4`}>
-      <Link to="/chat" aria-label="Prohori AI home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriMark size="md" /></Link>
+      <Link to={homeHref} aria-label="Prohori AI home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriMark size="md" /></Link>
       <div className="mt-auto flex flex-col items-center gap-2">
         <NotificationBell placement="right" />
         <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open profile and navigation" aria-expanded={menuOpen} className="group flex flex-col items-center gap-1 rounded-xl p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
@@ -180,7 +182,7 @@ export default function Layout() {
 
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="z-30 flex h-14 shrink-0 items-center justify-between border-b border-stone-200 bg-[#f3f2ee] px-3 md:hidden">
-        <Link to="/chat" aria-label="Prohori AI home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriBrand size="sm" /></Link>
+        <Link to={homeHref} aria-label="Prohori AI home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><ProhoriBrand size="sm" /></Link>
         <div className="flex items-center gap-1"><NotificationBell /><button type="button" onClick={() => setMenuOpen(true)} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-white" aria-label="Open profile and navigation"><Menu className="h-5 w-5" /></button></div>
       </header>
       <main className={`relative min-h-0 min-w-0 flex-1 ${isChatRoute ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'}`}><WorkspaceNavigationContext.Provider value={() => setMenuOpen(true)}><Outlet /></WorkspaceNavigationContext.Provider></main>

@@ -16,11 +16,13 @@ export default function Chat() {
   const { token, user, logout } = useAuth();
   const navigate = useNavigate();
 
-  // Super admin operates the control center, not the end-user chat workspace.
+  // Super admin and client admin operate their consoles, not the end-user chat workspace.
   useEffect(() => {
     const normalizedRole = (user?.role ?? '').trim().toLowerCase().replace(/_/g, '');
-    if (normalizedRole === 'superadmin') {
+    if (normalizedRole === 'superadmin' || normalizedRole === 'prohoriadmin') {
       navigate('/admin', { replace: true });
+    } else if (normalizedRole === 'clientadmin') {
+      navigate('/company-workspace', { replace: true });
     }
   }, [user?.role, navigate]);
   const openWorkspaceNavigation = useOpenWorkspaceNavigation();

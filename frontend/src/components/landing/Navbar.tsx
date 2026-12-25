@@ -7,9 +7,10 @@ import { useAuth } from '@/contexts/AuthContext';
 
 export default function Navbar() {
   const navigate = useNavigate();
-  const { isAuthenticated, isAdmin } = useAuth();
-  const workspacePath = isAdmin ? '/admin' : '/chat';
-  const workspaceLabel = isAdmin ? 'Admin Console' : 'Back to Workspace';
+  const { isAuthenticated, isAdmin, user } = useAuth();
+  const isClientAdmin = user?.role === 'client_admin';
+  const workspacePath = isAdmin ? '/admin' : isClientAdmin ? '/company-workspace' : '/chat';
+  const workspaceLabel = isAdmin ? 'Admin Console' : isClientAdmin ? 'Organization Console' : 'Back to Workspace';
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const reduceMotion = useReducedMotion();

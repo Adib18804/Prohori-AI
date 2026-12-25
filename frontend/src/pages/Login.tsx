@@ -131,7 +131,9 @@ export default function Login() {
         safeRedirect ||
         (normalizedRole === "superadmin" || normalizedRole === "admin" || normalizedRole === "prohoriadmin"
           ? "/admin"
-          : "/dashboard");
+          : normalizedRole === "clientadmin"
+            ? "/company-workspace"
+            : "/dashboard");
       navigate(redirectTo);
     } catch (err) {
       if (err instanceof AccountSuspendedError) {

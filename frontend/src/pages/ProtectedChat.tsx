@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, ProtectResponse, DebateTranscript } from '@/services/api';
 import { Send, ShieldCheck, Loader2, X, Zap } from 'lucide-react';
@@ -69,7 +70,13 @@ function responseToArena(r: ProtectResponse, transcript: DebateTranscript | null
 }
 
 export default function ProtectedChat() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  if (user?.role === 'super_admin' || user?.role === 'prohori_admin') {
+    return <Navigate to="/admin" replace />;
+  }
+  if (user?.role === 'client_admin') {
+    return <Navigate to="/company-workspace" replace />;
+  }
   const [messages, setMessages] = useState<ChatMessageData[]>([
     {
       id: '0',

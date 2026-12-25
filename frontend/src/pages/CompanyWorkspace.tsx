@@ -22,7 +22,14 @@ type WorkspaceData = {
   } | null;
   members: Member[];
   invites: Invite[];
-  usage: { seats_used: number; seat_limit: number; requests_used: number; monthly_quota: number } | null;
+  usage: {
+    seats_used: number;
+    seat_limit: number;
+    requests_used: number;
+    monthly_quota: number;
+    token_pool_used?: number;
+    token_pool_total?: number;
+  } | null;
   discovered_workspace?: { id: string; name: string; domain?: string; request_status?: string | null } | null;
 };
 
@@ -250,6 +257,23 @@ export default function CompanyWorkspace() {
     await loadWorkspace();
   };
 
+  const topUpTokens = async () => {
+    setError('');
+    setNotice('');
+    const res = await fetch(`${API_BASE_URL}/company/tokens/topup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ tokens: 500000 }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(j.detail || 'Could not top up organization tokens.');
+      return;
+    }
+    setNotice(j.message || 'Added 500,000 tokens to your shared organization pool.');
+    await loadWorkspace();
+  };
+
   const isCompanyAdmin = user?.role === 'client_admin' || user?.role === 'super_admin' || data.members.some((m) => m.email === user?.email && m.role === 'company_admin');
   const tabs = isCompanyAdmin ? ['Overview', 'Team', 'Models', 'Usage', 'Audit', 'Support'] : ['Overview', 'Team', 'Usage', 'Support'];
   const input = 'mt-2 w-full rounded-xl border border-stone-300 bg-white p-3 text-sm text-slate-900';
@@ -266,20 +290,58 @@ export default function CompanyWorkspace() {
   return (
     <main className="min-h-full bg-[#fbfaf8] px-4 py-8 text-slate-900 sm:px-8 sm:py-10">
       <div className="mx-auto max-w-5xl">
-        <p className="flex items-center gap-2 text-sm font-semibold text-teal-700">
-          <Building2 size={18} /> Multi-Tenant Company Workspace
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">
-          {data.workspace
-            ? data.workspace.name
-            : user?.role === 'user'
-            ? 'Company Workspace'
-            : 'Create your Company Workspace'}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Role: <span className="font-semibold text-teal-800">{user?.role || 'user'}</span>
-          {data.workspace?.domain ? ` · ${data.workspace.domain}` : ''}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-teal-200 bg-teal-700 text-lg font-bold text-white shadow-xs">
+              {data.workspace?.name ? data.workspace.name.slice(0, 2).toUpperCase() : <Building2 size={22} />}
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                  {data.workspace
+                    ? data.workspace.name
+                    : user?.role === 'user'
+                    ? 'Organization Workspace'
+                    : 'Create your Organization Workspace'}
+                </h1>
+                {data.workspace?.domain && (
+                  <span className="rounded-full border border-stone-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                    {data.workspace.domain}
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-sm text-slate-600">
+                {isCompanyAdmin ? 'Organization Admin Console' : 'Protected Organization Member'} ·{' '}
+                <span className="font-semibold capitalize text-teal-800">
+                  {(user?.role || 'user').replace('_', ' ')}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {data.workspace && data.usage && (
+            <div className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-2.5 shadow-2xs">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Shared Token Pool
+                </p>
+                <p className="text-sm font-bold text-slate-900">
+                  {(data.usage.token_pool_used ?? 0).toLocaleString()} /{' '}
+                  {(data.usage.token_pool_total ?? 1000000).toLocaleString()}
+                </p>
+              </div>
+              {isCompanyAdmin && (
+                <button
+                  type="button"
+                  onClick={() => void topUpTokens()}
+                  className="rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-800"
+                >
+                  +500K Tokens
+                </button>
+              )}
+            </div>
+          )}
+        </div>
 
         {notice && <p role="status" className="mt-4 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
         {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}

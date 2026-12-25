@@ -112,6 +112,32 @@ async def protect_prompt(
             db.commit()
             db.refresh(session)
         
+        # Enforce organization token pool & per-member limit for company workspace members
+        try:
+            from app.models.product import CompanyMember, CompanyWorkspace
+            member = db.query(CompanyMember).filter(CompanyMember.user_id == current_user.id).first()
+            if member:
+                ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.id == member.workspace_id).first()
+                member_limit = member.monthly_token_limit or (ws.default_token_limit if ws else 0)
+                if member_limit and (member.tokens_used or 0) >= member_limit:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="Monthly organization token limit reached. Contact your Client Admin to increase your allocation.",
+                    )
+                if ws and ws.monthly_quota:
+                    pool_total = ws.monthly_quota * 20
+                    ws_members = db.query(CompanyMember).filter(CompanyMember.workspace_id == ws.id).all()
+                    pool_used = sum((m.tokens_used or 0) for m in ws_members)
+                    if pool_used >= pool_total:
+                        raise HTTPException(
+                            status_code=429,
+                            detail="Organization shared token pool exhausted. Ask your Client Admin to top up tokens.",
+                        )
+        except HTTPException:
+            raise
+        except Exception:
+            pass
+
         # Create protected request record
         prompt_hash = hashlib.sha256(request.message.encode()).hexdigest()
         protected_request = ProtectedRequest(
@@ -349,6 +375,17 @@ async def protect_prompt(
                 session_id=str(session.id)
             )
         
+        # Deduct estimated tokens from organization member's allocation (real-time pool tracking)
+        try:
+            from app.models.product import CompanyMember
+            member = db.query(CompanyMember).filter(CompanyMember.user_id == current_user.id).first()
+            if member:
+                est_tokens = max(20, (len(request.message or "") + len(assistant_response or "")) // 4)
+                member.tokens_used = (member.tokens_used or 0) + est_tokens
+                db.commit()
+        except Exception:
+            db.rollback()
+
         logger.info(
             "Protect request completed",
             request_id=request_id,
