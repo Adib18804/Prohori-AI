@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth, AccountSuspendedError } from "@/contexts/AuthContext";
 import AccountStatusScreen, { type SuspensionInfo } from "@/components/AccountStatusScreen";
-import { Eye, Code2, Zap, Lock, KeyRound } from "lucide-react";
+import { Eye, EyeOff, Code2, Zap, Lock, KeyRound } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { Input, Label } from "@/components/ui/Input";
@@ -37,7 +37,11 @@ export default function Login() {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [organization, setOrganization] = useState("");
+  const [useCase, setUseCase] = useState("Security Assessment API");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [suspended, setSuspended] = useState<SuspensionInfo | null>(null);
   const notice = (location.state as { notice?: string } | null)?.notice;
@@ -83,7 +87,11 @@ export default function Login() {
     try {
       const user = isLogin
         ? await login(email, password)
-        : await register(email, username, password);
+        : await register(email, username, password, {
+            full_name: fullName.trim() || undefined,
+            organization: organization.trim() || undefined,
+            use_case: useCase,
+          });
 
       // Normalise role exactly as AuthContext does.
       const normalizedRole = (user?.role ?? "")
@@ -224,18 +232,62 @@ export default function Login() {
             </div>
 
             {!isLogin && (
-              <div>
-                <Label htmlFor="username">Username</Label>
-                <Input
-                  id="username"
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="analyst"
-                  autoComplete="username"
-                  required
-                />
-              </div>
+              <>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="fullName">Full name</Label>
+                    <Input
+                      id="fullName"
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Alex Rahman"
+                      autoComplete="name"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="username">Username</Label>
+                    <Input
+                      id="username"
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="alex_sec"
+                      autoComplete="username"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="organization">Company / Organization</Label>
+                    <Input
+                      id="organization"
+                      type="text"
+                      value={organization}
+                      onChange={(e) => setOrganization(e.target.value)}
+                      placeholder="Acme AI Labs"
+                      autoComplete="organization"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="useCase">Primary use case</Label>
+                    <select
+                      id="useCase"
+                      value={useCase}
+                      onChange={(e) => setUseCase(e.target.value)}
+                      className="flex h-10 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                      <option value="Security Assessment API">Security Assessment API</option>
+                      <option value="Protected Chat Workspace">Protected Chat Workspace</option>
+                      <option value="Enterprise AI Governance">Enterprise AI Governance</option>
+                      <option value="Research / Hackathon">Research / Hackathon</option>
+                    </select>
+                  </div>
+                </div>
+              </>
             )}
 
             <div>
@@ -251,15 +303,26 @@ export default function Login() {
                   </button>
                 )}
               </div>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete={isLogin ? "current-password" : "new-password"}
-                required
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete={isLogin ? "current-password" : "new-password"}
+                  className="pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition hover:text-slate-700 focus-visible:outline-none"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             {error && (

@@ -27,6 +27,7 @@ interface AuthContextType {
     email: string,
     username: string,
     password: string,
+    extra?: { full_name?: string; organization?: string; use_case?: string },
   ) => Promise<User>;
   logout: () => void;
   isAuthenticated: boolean;
@@ -142,13 +143,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string,
     username: string,
     password: string,
+    extra?: { full_name?: string; organization?: string; use_case?: string },
   ): Promise<User> => {
     let response: Response;
     try {
       response = await fetch(`${API_BASE_URL}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, username, password }),
+        body: JSON.stringify({ email, username, password, ...extra }),
       });
     } catch {
       throw new Error(

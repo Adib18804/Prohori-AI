@@ -25,6 +25,9 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     username: str
     password: str
+    full_name: str | None = None
+    organization: str | None = None
+    use_case: str | None = None
 
 
 class LoginRequest(BaseModel):
