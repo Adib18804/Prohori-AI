@@ -1,11 +1,11 @@
 import { useEffect, useState, useCallback, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Building2, Users, BarChart3, LifeBuoy, ArrowRight, MailPlus, ShieldCheck, Cpu, ScrollText, KeyRound } from 'lucide-react';
+import { Building2, Users, BarChart3, LifeBuoy, ArrowRight, MailPlus, ShieldCheck, Cpu, ScrollText, KeyRound, Copy, Check, UserCheck, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
 
 type Member = { id: string; username: string; email: string; role: string; joined_at?: string; monthly_token_limit?: number | null; tokens_used?: number };
-type Invite = { id: string; email: string; role: string; status: string; created_at?: string };
+type Invite = { id: string; email: string; role: string; status: string; token?: string; created_at?: string };
 type AuditEntry = { id: string; user_email: string; event_type: string; detail?: string; created_at?: string };
 type WorkspaceData = {
   workspace: {
@@ -23,6 +23,7 @@ type WorkspaceData = {
   members: Member[];
   invites: Invite[];
   usage: { seats_used: number; seat_limit: number; requests_used: number; monthly_quota: number } | null;
+  discovered_workspace?: { id: string; name: string; domain?: string; request_status?: string | null } | null;
 };
 
 const AVAILABLE_MODELS = ['nova', 'groq', 'gemini', 'mistral', 'openai', 'anthropic'];
@@ -42,6 +43,7 @@ export default function CompanyWorkspace() {
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [savingModels, setSavingModels] = useState(false);
   const [limitEdits, setLimitEdits] = useState<Record<string, string>>({});
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
 
   const loadWorkspace = useCallback(async () => {
     if (!token) return;
@@ -117,8 +119,49 @@ export default function CompanyWorkspace() {
       setError(j.detail || 'Failed to send invitation.');
       return;
     }
-    setNotice(j.message || 'Invitation sent via email.');
+    setNotice(j.message || 'Invitation created.');
     setInviteEmail('');
+    await loadWorkspace();
+  };
+
+  const copyInviteLink = async (inv: Invite) => {
+    if (!inv.token) return;
+    const url = `${window.location.origin}/company-workspace?invite=${inv.token}`;
+    await navigator.clipboard.writeText(url);
+    setCopiedInviteId(inv.id);
+    setTimeout(() => setCopiedInviteId((prev) => (prev === inv.id ? null : prev)), 2500);
+  };
+
+  const requestJoinWorkspace = async (workspaceId: string) => {
+    setError('');
+    setNotice('');
+    const res = await fetch(`${API_BASE_URL}/company/workspace/request-join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ workspace_id: workspaceId }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(j.detail || 'Could not submit join request.');
+      return;
+    }
+    setNotice(j.message || 'Join request submitted for Client Admin approval.');
+    await loadWorkspace();
+  };
+
+  const handleInviteDecision = async (inviteId: string, action: 'approve' | 'reject') => {
+    setError('');
+    setNotice('');
+    const res = await fetch(`${API_BASE_URL}/company/invites/${inviteId}/${action}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(j.detail || `Failed to ${action} request.`);
+      return;
+    }
+    setNotice(j.message || `Request ${action}d.`);
     await loadWorkspace();
   };
 
@@ -233,19 +276,56 @@ export default function CompanyWorkspace() {
         {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
 
         {!data.workspace ? (
-          <form onSubmit={createWorkspace} className="mt-6 space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-semibold">Set up your organization</h2>
-            <p className="text-sm text-slate-600">Create a shared workspace for your team, invite members via email, and track company-wide AI security usage.</p>
-            <label className="block text-sm font-medium">
-              Company Name
-              <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Acme FinTech Ltd." className={input} />
-            </label>
-            <label className="block text-sm font-medium">
-              Company Domain (optional)
-              <input maxLength={120} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="e.g. acme.com" className={input} />
-            </label>
-            <button className={button}>Create Company Workspace</button>
-          </form>
+          <div className="mt-6 space-y-6">
+            {data.discovered_workspace && (
+              <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-6 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+                      <Building2 size={13} /> Domain Match: @{data.discovered_workspace.domain}
+                    </span>
+                    <h2 className="mt-2 text-lg font-semibold text-slate-900">
+                      Join {data.discovered_workspace.name}
+                    </h2>
+                    <p className="text-sm text-slate-600">
+                      Your email domain matches this organization. Request access and wait for Client Admin approval.
+                    </p>
+                  </div>
+                  {data.discovered_workspace.request_status === 'pending_approval' ? (
+                    <span className="rounded-xl bg-amber-100 px-4 py-2 text-sm font-semibold text-amber-800">
+                      Pending Admin Approval
+                    </span>
+                  ) : data.discovered_workspace.request_status === 'rejected' ? (
+                    <span className="rounded-xl bg-rose-100 px-4 py-2 text-sm font-semibold text-rose-800">
+                      Request Declined
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void requestJoinWorkspace(data.discovered_workspace!.id)}
+                      className={button}
+                    >
+                      Request to Join
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={createWorkspace} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+              <h2 className="text-xl font-semibold">Set up your organization</h2>
+              <p className="text-sm text-slate-600">Create a shared workspace for your team, invite members via email or link, and track company-wide AI security usage.</p>
+              <label className="block text-sm font-medium">
+                Company Name
+                <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Acme FinTech Ltd." className={input} />
+              </label>
+              <label className="block text-sm font-medium">
+                Company Domain (optional)
+                <input maxLength={120} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="e.g. acme.com" className={input} />
+              </label>
+              <button className={button}>Create Company Workspace</button>
+            </form>
+          </div>
         ) : (
           <>
             <nav aria-label="Workspace sections" className="my-6 flex flex-wrap gap-2">
@@ -341,11 +421,56 @@ export default function CompanyWorkspace() {
 
                 {data.invites.length > 0 && (
                   <div className="space-y-2">
-                    <h3 className="text-sm font-semibold text-slate-700">Invitations</h3>
+                    <h3 className="text-sm font-semibold text-slate-700">Invitations & Join Requests</h3>
                     {data.invites.map((inv) => (
-                      <div key={inv.id} className="flex items-center justify-between rounded-xl border border-stone-200 p-3 text-sm">
-                        <span>{inv.email} ({inv.role})</span>
-                        <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-700">{inv.status}</span>
+                      <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 p-3 text-sm">
+                        <div>
+                          <span className="font-medium text-slate-800">{inv.email}</span>
+                          <span className="ml-2 text-xs text-slate-500">({inv.role})</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {inv.status === 'pending' && inv.token && (
+                            <button
+                              type="button"
+                              onClick={() => void copyInviteLink(inv)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-stone-50"
+                            >
+                              {copiedInviteId === inv.id ? <Check size={13} className="text-teal-700" /> : <Copy size={13} />}
+                              {copiedInviteId === inv.id ? 'Copied!' : 'Copy Join Link'}
+                            </button>
+                          )}
+                          {isCompanyAdmin && (inv.status === 'pending_approval' || inv.status === 'pending') && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void handleInviteDecision(inv.id, 'approve')}
+                                className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-teal-800"
+                              >
+                                <UserCheck size={13} /> Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleInviteDecision(inv.id, 'reject')}
+                                className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                              >
+                                <XCircle size={13} /> Reject
+                              </button>
+                            </>
+                          )}
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
+                              inv.status === 'pending_approval'
+                                ? 'bg-amber-100 text-amber-800'
+                                : inv.status === 'accepted'
+                                ? 'bg-teal-100 text-teal-800'
+                                : inv.status === 'rejected'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-stone-100 text-slate-700'
+                            }`}
+                          >
+                            {inv.status.replace('_', ' ')}
+                          </span>
+                        </div>
                       </div>
                     ))}
                   </div>

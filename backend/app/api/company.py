@@ -34,6 +34,25 @@ class AcceptInviteRequest(BaseModel):
     token: str
 
 
+class RequestJoinWorkspaceRequest(BaseModel):
+    workspace_id: str
+
+
+def _normalize_domain(domain: Optional[str]) -> Optional[str]:
+    if not domain:
+        return None
+    cleaned = domain.strip().lower()
+    for prefix in ("https://", "http://"):
+        if cleaned.startswith(prefix):
+            cleaned = cleaned[len(prefix):]
+    cleaned = cleaned.split("/")[0].lstrip("@").strip()
+    return cleaned or None
+
+
+def _extract_email_domain(email: str) -> str:
+    return email.strip().lower().split("@")[-1] if "@" in email else ""
+
+
 def _get_user_workspace(db: Session, user: User) -> Optional[CompanyWorkspace]:
     membership = db.query(CompanyMember).filter(CompanyMember.user_id == user.id).first()
     if membership:
@@ -49,7 +68,35 @@ async def get_company_workspace(
     """Get the current user's multi-tenant company workspace, members, invites, and usage."""
     ws = _get_user_workspace(db, current_user)
     if not ws:
-        return {"workspace": None, "members": [], "invites": [], "usage": None}
+        user_domain = _extract_email_domain(current_user.email)
+        discovered = None
+        if user_domain:
+            all_ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.domain.isnot(None)).all()
+            for candidate in all_ws:
+                if _normalize_domain(candidate.domain) == user_domain:
+                    existing_req = (
+                        db.query(CompanyInvite)
+                        .filter(
+                            CompanyInvite.company_id == candidate.id,
+                            CompanyInvite.email == current_user.email.lower(),
+                        )
+                        .order_by(CompanyInvite.created_at.desc())
+                        .first()
+                    )
+                    discovered = {
+                        "id": str(candidate.id),
+                        "name": candidate.name,
+                        "domain": _normalize_domain(candidate.domain),
+                        "request_status": existing_req.status if existing_req else None,
+                    }
+                    break
+        return {
+            "workspace": None,
+            "members": [],
+            "invites": [],
+            "usage": None,
+            "discovered_workspace": discovered,
+        }
 
     members_rows = (
         db.query(CompanyMember, User)
@@ -82,6 +129,7 @@ async def get_company_workspace(
             "email": inv.email,
             "role": inv.role,
             "status": inv.status,
+            "token": inv.token,
             "created_at": inv.created_at.isoformat() if inv.created_at else None,
         }
         for inv in invites_rows
@@ -174,6 +222,13 @@ async def invite_company_member(
     if not is_privileged:
         raise HTTPException(status_code=403, detail="Only a Company Admin can invite members.")
 
+    ws_domain = _normalize_domain(ws.domain)
+    if ws_domain and _extract_email_domain(payload.email) != ws_domain:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Only @{ws_domain} email addresses can be invited to {ws.name}.",
+        )
+
     token = secrets.token_urlsafe(24)
     invite = CompanyInvite(
         company_id=ws.id,
@@ -195,7 +250,13 @@ async def invite_company_member(
         f"<p>Hello,</p><p><strong>{current_user.username}</strong> invited you to join <strong>{ws.name}</strong> on Prohori AI.</p><p><a href='{join_link}'>Accept Invitation</a></p>",
     )
 
-    return {"message": f"Invitation sent to {payload.email}", "invite_id": str(invite.id), "status": "pending"}
+    return {
+        "message": f"Invitation created for {payload.email}",
+        "invite_id": str(invite.id),
+        "token": token,
+        "join_link": join_link,
+        "status": "pending",
+    }
 
 
 @router.post("/invite/accept")
@@ -204,19 +265,151 @@ async def accept_company_invite(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Accept a company workspace invitation token."""
-    invite = db.query(CompanyInvite).filter(CompanyInvite.token == payload.token, CompanyInvite.status == "pending").first()
-    if not invite:
+    """Accept a company workspace invitation token (submits for Client Admin approval)."""
+    invite = db.query(CompanyInvite).filter(CompanyInvite.token == payload.token).first()
+    if not invite or invite.status in ("revoked", "rejected"):
         raise HTTPException(status_code=404, detail="Invalid or expired invitation.")
 
-    existing = db.query(CompanyMember).filter(CompanyMember.company_id == invite.company_id, CompanyMember.user_id == current_user.id).first()
-    if not existing:
-        db.add(CompanyMember(company_id=invite.company_id, user_id=current_user.id, role=invite.role))
-    invite.status = "accepted"
-    if current_user.role == "user" and invite.role == "company_admin":
-        current_user.role = "company_admin"
+    ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.id == invite.company_id).first()
+    if not ws:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+
+    ws_domain = _normalize_domain(ws.domain)
+    if ws_domain and _extract_email_domain(current_user.email) != ws_domain:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Only @{ws_domain} accounts can join {ws.name}.",
+        )
+
+    existing = (
+        db.query(CompanyMember)
+        .filter(CompanyMember.company_id == invite.company_id, CompanyMember.user_id == current_user.id)
+        .first()
+    )
+    if existing:
+        return {"status": "accepted", "message": f"You are already a member of {ws.name}."}
+
+    if invite.status == "pending_approval":
+        return {"status": "pending_approval", "message": f"Your request to join {ws.name} is already pending Client Admin approval."}
+
+    if invite.status == "accepted":
+        raise HTTPException(status_code=400, detail="This invitation has already been used.")
+
+    invite.email = current_user.email.lower()
+    invite.status = "pending_approval"
     db.commit()
-    return {"message": "Joined company workspace successfully."}
+    return {
+        "status": "pending_approval",
+        "message": f"Join request submitted for {ws.name}. Waiting for Client Admin approval.",
+    }
+
+
+@router.post("/workspace/request-join")
+async def request_join_workspace(
+    payload: RequestJoinWorkspaceRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Request to join a domain-matched company workspace (requires Client Admin approval)."""
+    existing_ws = _get_user_workspace(db, current_user)
+    if existing_ws:
+        raise HTTPException(status_code=400, detail="You already belong to a company workspace.")
+
+    ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.id == payload.workspace_id).first()
+    if not ws:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+
+    ws_domain = _normalize_domain(ws.domain)
+    if ws_domain and _extract_email_domain(current_user.email) != ws_domain:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Only @{ws_domain} accounts can request to join {ws.name}.",
+        )
+
+    existing_req = (
+        db.query(CompanyInvite)
+        .filter(
+            CompanyInvite.company_id == ws.id,
+            CompanyInvite.email == current_user.email.lower(),
+            CompanyInvite.status.in_(["pending", "pending_approval"]),
+        )
+        .first()
+    )
+    if existing_req:
+        existing_req.status = "pending_approval"
+        db.commit()
+        return {"status": "pending_approval", "message": f"Join request is pending approval from {ws.name} admin."}
+
+    req = CompanyInvite(
+        company_id=ws.id,
+        email=current_user.email.lower(),
+        role="company_member",
+        token=secrets.token_urlsafe(24),
+        status="pending_approval",
+        invited_by_id=current_user.id,
+    )
+    db.add(req)
+    db.commit()
+    return {"status": "pending_approval", "message": f"Join request sent to {ws.name} admin for approval."}
+
+
+@router.post("/invites/{invite_id}/approve")
+async def approve_company_invite(
+    invite_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Client Admin: approve a pending invite or join request."""
+    ws = _require_company_admin(db, current_user)
+    invite = (
+        db.query(CompanyInvite)
+        .filter(CompanyInvite.id == invite_id, CompanyInvite.company_id == ws.id)
+        .first()
+    )
+    if not invite:
+        raise HTTPException(status_code=404, detail="Invitation or join request not found.")
+    if invite.status not in ("pending", "pending_approval"):
+        raise HTTPException(status_code=400, detail=f"Cannot approve request with status '{invite.status}'.")
+
+    target_user = db.query(User).filter(func.lower(User.email) == invite.email.lower()).first()
+    if not target_user:
+        raise HTTPException(
+            status_code=400,
+            detail=f"User {invite.email} has not registered an account yet. They must sign up or click the invite link first.",
+        )
+
+    existing = (
+        db.query(CompanyMember)
+        .filter(CompanyMember.company_id == ws.id, CompanyMember.user_id == target_user.id)
+        .first()
+    )
+    if not existing:
+        db.add(CompanyMember(company_id=ws.id, user_id=target_user.id, role=invite.role))
+    invite.status = "accepted"
+    if target_user.role == "user" and invite.role == "company_admin":
+        target_user.role = "company_admin"
+    db.commit()
+    return {"message": f"{target_user.email} approved and added to {ws.name}.", "status": "accepted"}
+
+
+@router.post("/invites/{invite_id}/reject")
+async def reject_company_invite(
+    invite_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Client Admin: reject or revoke a pending invite or join request."""
+    ws = _require_company_admin(db, current_user)
+    invite = (
+        db.query(CompanyInvite)
+        .filter(CompanyInvite.id == invite_id, CompanyInvite.company_id == ws.id)
+        .first()
+    )
+    if not invite:
+        raise HTTPException(status_code=404, detail="Invitation or join request not found.")
+    invite.status = "rejected"
+    db.commit()
+    return {"message": f"Request for {invite.email} rejected.", "status": "rejected"}
 
 
 class UpdateModelsRequest(BaseModel):
