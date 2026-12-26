@@ -1,12 +1,56 @@
-import { useEffect, useState, useCallback, type FormEvent } from 'react';
+import { useEffect, useState, useCallback, useMemo, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Building2, Users, BarChart3, LifeBuoy, ArrowRight, MailPlus, ShieldCheck, Cpu, ScrollText, KeyRound, Copy, Check, UserCheck, XCircle } from 'lucide-react';
+import {
+  Building2,
+  Users,
+  BarChart3,
+  LifeBuoy,
+  ArrowRight,
+  MailPlus,
+  ShieldCheck,
+  Cpu,
+  ScrollText,
+  KeyRound,
+  Copy,
+  Check,
+  UserCheck,
+  XCircle,
+  Search,
+  Crown,
+  AlertTriangle,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
+import MemberDetailDrawer from '@/components/company/MemberDetailDrawer';
 
-type Member = { id: string; username: string; email: string; role: string; joined_at?: string; monthly_token_limit?: number | null; tokens_used?: number };
+type Member = {
+  id: string;
+  username: string;
+  email: string;
+  role: string;
+  platform_role?: string;
+  is_owner?: boolean;
+  is_active?: boolean;
+  is_suspended?: boolean;
+  warnings_count?: number;
+  total_violations?: number;
+  requests_count?: number;
+  last_login?: string | null;
+  joined_at?: string;
+  monthly_token_limit?: number | null;
+  tokens_used?: number;
+};
 type Invite = { id: string; email: string; role: string; status: string; token?: string; created_at?: string };
-type AuditEntry = { id: string; user_email: string; event_type: string; detail?: string; created_at?: string };
+type AuditEntry = {
+  id: string;
+  user_email: string;
+  username?: string;
+  event_type: string;
+  risk_level?: string | null;
+  detail?: string | null;
+  created_at?: string;
+};
 type WorkspaceData = {
   workspace: {
     id: string;
@@ -48,10 +92,12 @@ export default function CompanyWorkspace() {
   const [error, setError] = useState('');
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [savingModels, setSavingModels] = useState(false);
-  const [limitEdits, setLimitEdits] = useState<Record<string, string>>({});
   const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
   const [latestJoinLink, setLatestJoinLink] = useState<string>('');
   const [copiedLatestLink, setCopiedLatestLink] = useState<boolean>(false);
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [memberFilter, setMemberFilter] = useState<'all' | 'admins' | 'members' | 'suspended'>('all');
 
   const loadWorkspace = useCallback(async () => {
     if (!token) return;
@@ -185,7 +231,7 @@ export default function CompanyWorkspace() {
       });
       if (res.ok) {
         const json = await res.json();
-        setAuditLogs(json.logs || []);
+        setAuditLogs(json.logs || json.events || []);
       }
     } catch {
       // ignore if not admin
@@ -219,26 +265,6 @@ export default function CompanyWorkspace() {
     }
   };
 
-  const updateMemberLimit = async (userId: string) => {
-    if (!token) return;
-    const raw = limitEdits[userId];
-    const limitVal = raw ? parseInt(raw, 10) : null;
-    setError('');
-    setNotice('');
-    const res = await fetch(`${API_BASE_URL}/company/members/${userId}/limit`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ monthly_token_limit: Number.isNaN(limitVal) ? null : limitVal }),
-    });
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(j.detail || 'Failed to update token limit.');
-      return;
-    }
-    setNotice('Member monthly token limit updated.');
-    await loadWorkspace();
-  };
-
   const grantSupportAccess = async () => {
     if (!token) return;
     setError('');
@@ -246,7 +272,7 @@ export default function CompanyWorkspace() {
     const res = await fetch(`${API_BASE_URL}/company/support-access`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ hours: 2 }),
+      body: JSON.stringify({ enabled: true, hours: 2 }),
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -278,6 +304,21 @@ export default function CompanyWorkspace() {
   const tabs = isCompanyAdmin ? ['Overview', 'Team', 'Models', 'Usage', 'Audit', 'Support'] : ['Overview', 'Team', 'Usage', 'Support'];
   const input = 'mt-2 w-full rounded-xl border border-stone-300 bg-white p-3 text-sm text-slate-900';
   const button = 'rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-800';
+
+  const filteredMembers = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    return data.members.filter((m) => {
+      if (memberFilter === 'admins' && m.role !== 'company_admin') return false;
+      if (memberFilter === 'members' && m.role !== 'company_member') return false;
+      if (memberFilter === 'suspended' && !m.is_suspended) return false;
+      if (!q) return true;
+      return (
+        m.username.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q) ||
+        m.role.toLowerCase().includes(q)
+      );
+    });
+  }, [data.members, memberSearch, memberFilter]);
 
   if (loading) {
     return (
@@ -523,40 +564,209 @@ export default function CompanyWorkspace() {
                   </>
                 )}
 
-                <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-slate-700">Active Members ({data.members.length})</h3>
-                  {data.members.map((m) => (
-                    <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-stone-50 p-3">
-                      <div>
-                        <strong className="block text-sm">{m.username}</strong>
-                        <span className="text-xs text-slate-600">{m.email} · Tokens used: {(m.tokens_used ?? 0).toLocaleString()} / {m.monthly_token_limit ? m.monthly_token_limit.toLocaleString() : 'Unlimited'}</span>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-800">
+                        Organization Members ({filteredMembers.length} of {data.members.length})
+                      </h3>
+                      {isCompanyAdmin && (
+                        <p className="text-xs text-slate-500">
+                          Hover over any member&apos;s name for a quick summary, or click a member to inspect chats, token limits, and manage roles.
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="relative">
+                        <Search
+                          size={14}
+                          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        />
+                        <input
+                          type="text"
+                          value={memberSearch}
+                          onChange={(e) => setMemberSearch(e.target.value)}
+                          placeholder="Search member..."
+                          className="w-44 rounded-xl border border-stone-200 bg-[#fbfaf8] py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:w-52"
+                        />
                       </div>
-                      <div className="flex items-center gap-2">
-                        {isCompanyAdmin && (
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="number"
-                              min={0}
-                              placeholder={m.monthly_token_limit ? String(m.monthly_token_limit) : 'Token limit'}
-                              value={limitEdits[m.id] ?? ''}
-                              onChange={(e) => setLimitEdits((prev) => ({ ...prev, [m.id]: e.target.value }))}
-                              className="w-28 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => void updateMemberLimit(m.id)}
-                              className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-900"
-                            >
-                              Set Limit
-                            </button>
-                          </div>
-                        )}
-                        <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800">
-                          <ShieldCheck size={13} /> {m.role}
-                        </span>
+                      <div className="flex rounded-xl border border-stone-200 bg-[#fbfaf8] p-0.5 text-xs">
+                        {(
+                          [
+                            ['all', 'All'],
+                            ['admins', 'Admins'],
+                            ['members', 'Members'],
+                            ['suspended', 'Suspended'],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setMemberFilter(key)}
+                            className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                              memberFilter === key
+                                ? 'bg-white text-teal-800 shadow-2xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
                       </div>
                     </div>
-                  ))}
+                  </div>
+
+                  {filteredMembers.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-stone-200 bg-[#fbfaf8] p-6 text-center text-xs text-slate-500">
+                      No members match your filter.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {filteredMembers.map((m) => {
+                        const limit = m.monthly_token_limit ?? data.workspace?.default_token_limit ?? 100000;
+                        const used = m.tokens_used ?? 0;
+                        const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+                        const roleLabel = m.role === 'company_admin' ? 'Company Admin' : 'Org Member';
+
+                        return (
+                          <div
+                            key={m.id}
+                            onClick={() => {
+                              if (isCompanyAdmin) setSelectedMemberId(m.id);
+                            }}
+                            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
+                              isCompanyAdmin
+                                ? 'cursor-pointer border-stone-200 bg-[#fbfaf8]/70 hover:border-teal-300 hover:bg-white hover:shadow-2xs'
+                                : 'border-stone-200 bg-stone-50'
+                            }`}
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700/10 text-xs font-bold text-teal-800">
+                                {m.username.slice(0, 2).toUpperCase()}
+                              </div>
+
+                              <div className="min-w-0">
+                                {/* Member Name with Sleek Hover Popover */}
+                                <div className="group relative inline-flex items-center gap-1.5">
+                                  <span className="truncate text-sm font-semibold text-slate-900 group-hover:text-teal-800">
+                                    {m.username}
+                                  </span>
+                                  {m.is_owner && (
+                                    <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                      <Crown size={10} /> Owner
+                                    </span>
+                                  )}
+                                  {m.is_suspended && (
+                                    <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                                      Suspended
+                                    </span>
+                                  )}
+                                  {(m.warnings_count ?? 0) > 0 && !m.is_suspended && (
+                                    <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                      <AlertTriangle size={10} /> {m.warnings_count}/3
+                                    </span>
+                                  )}
+
+                                  {/* Floating Hover Popover Card */}
+                                  <div className="pointer-events-none invisible absolute bottom-full left-0 z-30 mb-2 w-64 rounded-xl border border-stone-200 bg-white p-3 opacity-0 shadow-lg transition-all duration-150 group-hover:visible group-hover:opacity-100">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <p className="truncate text-xs font-bold text-slate-900">{m.username}</p>
+                                      <span
+                                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                          m.role === 'company_admin'
+                                            ? 'bg-teal-50 text-teal-800'
+                                            : 'bg-stone-100 text-slate-700'
+                                        }`}
+                                      >
+                                        {roleLabel}
+                                      </span>
+                                    </div>
+                                    <p className="mt-0.5 truncate text-[11px] text-slate-500">{m.email}</p>
+                                    <div className="mt-2 flex items-center justify-between text-[10px] text-slate-600">
+                                      <span>
+                                        Status:{' '}
+                                        <strong className={m.is_suspended ? 'text-rose-600' : 'text-emerald-700'}>
+                                          {m.is_suspended ? 'Suspended' : 'Active'}
+                                        </strong>
+                                      </span>
+                                      <span>{m.requests_count ?? 0} prompts</span>
+                                    </div>
+                                    <div className="mt-1.5">
+                                      <div className="flex justify-between text-[10px] text-slate-500">
+                                        <span>Tokens</span>
+                                        <span>
+                                          {used.toLocaleString()} / {limit.toLocaleString()}
+                                        </span>
+                                      </div>
+                                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
+                                        <div
+                                          className={`h-full rounded-full ${
+                                            pct >= 90 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-teal-600'
+                                          }`}
+                                          style={{ width: `${pct}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                    {isCompanyAdmin && (
+                                      <p className="mt-2 border-t border-stone-100 pt-1.5 text-[10px] font-semibold text-teal-700">
+                                        Click to view chats, tokens & manage user →
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <p className="truncate text-xs text-slate-500">
+                                  {m.email}
+                                  {typeof m.requests_count === 'number' && ` · ${m.requests_count} prompts`}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3">
+                              {/* Token usage mini progress */}
+                              <div className="w-36 sm:w-44">
+                                <div className="flex items-center justify-between text-[11px] text-slate-600">
+                                  <span className="font-semibold text-slate-800">{used.toLocaleString()}</span>
+                                  <span className="text-slate-400">/ {limit.toLocaleString()} tok</span>
+                                </div>
+                                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-stone-200/80">
+                                  <div
+                                    className={`h-full rounded-full ${
+                                      pct >= 90 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-teal-600'
+                                    }`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </div>
+
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                  m.role === 'company_admin'
+                                    ? 'bg-teal-50 text-teal-800'
+                                    : 'bg-stone-100 text-slate-700'
+                                }`}
+                              >
+                                <ShieldCheck size={12} /> {roleLabel}
+                              </span>
+
+                              {isCompanyAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedMemberId(m.id);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-600 hover:text-teal-800"
+                                >
+                                  <SlidersHorizontal size={12} /> Manage
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {isCompanyAdmin && data.invites.length > 0 && (
@@ -634,21 +844,92 @@ export default function CompanyWorkspace() {
             )}
 
             {tab === 'Usage' && (
-              <section className="rounded-2xl border border-stone-200 bg-white p-6">
-                <h2 className="text-xl font-semibold">Company-Wide Usage</h2>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div className="rounded-xl bg-teal-50 p-4">
-                    <p className="text-xs font-semibold uppercase text-teal-800">Seats</p>
-                    <p className="mt-1 text-2xl font-bold text-teal-950">{data.usage?.seats_used ?? 0} / {data.usage?.seat_limit ?? 25}</p>
+              <section className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6">
+                <div>
+                  <h2 className="text-xl font-semibold">Company-Wide Usage & Token Pool</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Real-time seats, screened prompts, and per-member token allocation across your workspace.
+                  </p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="rounded-xl border border-teal-100 bg-teal-50/70 p-4">
+                    <p className="text-xs font-semibold uppercase text-teal-800">Active Seats</p>
+                    <p className="mt-1 text-2xl font-bold text-teal-950">
+                      {data.usage?.seats_used ?? 0} / {data.usage?.seat_limit ?? 25}
+                    </p>
                   </div>
-                  <div className="rounded-xl bg-indigo-50 p-4">
-                    <p className="text-xs font-semibold uppercase text-indigo-800">Total Requests</p>
-                    <p className="mt-1 text-2xl font-bold text-indigo-950">{data.usage?.requests_used ?? 0} / {data.usage?.monthly_quota ?? 50000}</p>
+                  <div className="rounded-xl border border-stone-200 bg-[#fbfaf8] p-4">
+                    <p className="text-xs font-semibold uppercase text-slate-600">Screened Prompts</p>
+                    <p className="mt-1 text-2xl font-bold text-slate-900">
+                      {(data.usage?.requests_used ?? 0).toLocaleString()} /{' '}
+                      {(data.usage?.monthly_quota ?? 50000).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-teal-100 bg-teal-50/70 p-4">
+                    <p className="text-xs font-semibold uppercase text-teal-800">Shared Token Pool</p>
+                    <p className="mt-1 text-2xl font-bold text-teal-950">
+                      {(data.usage?.token_pool_used ?? 0).toLocaleString()}
+                    </p>
+                    <p className="text-xs text-teal-800">
+                      of {(data.usage?.token_pool_total ?? 1000000).toLocaleString()} tokens
+                    </p>
                   </div>
                 </div>
-                <Link to="/billing" className={`${button} mt-5 inline-flex items-center gap-2`}>
-                  Manage Plan & Demo Billing <ArrowRight size={16} />
-                </Link>
+
+                {data.members.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h3 className="text-sm font-semibold text-slate-800">Per-Member Token Usage</h3>
+                    {data.members.map((m) => {
+                      const limit = m.monthly_token_limit ?? data.workspace?.default_token_limit ?? 100000;
+                      const used = m.tokens_used ?? 0;
+                      const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+                      return (
+                        <div
+                          key={m.id}
+                          onClick={() => {
+                            if (isCompanyAdmin) setSelectedMemberId(m.id);
+                          }}
+                          className={`rounded-xl border border-stone-200 bg-[#fbfaf8] p-3.5 ${
+                            isCompanyAdmin ? 'cursor-pointer transition hover:border-teal-300 hover:bg-white' : ''
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div>
+                              <span className="font-semibold text-slate-900">{m.username}</span>
+                              <span className="ml-2 text-slate-500">{m.email}</span>
+                            </div>
+                            <span className="font-semibold text-slate-800">
+                              {used.toLocaleString()} / {limit.toLocaleString()} tokens ({pct}%)
+                            </span>
+                          </div>
+                          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-stone-200">
+                            <div
+                              className={`h-full rounded-full ${
+                                pct >= 90 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-teal-600'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-3">
+                  <Link to="/billing" className={`${button} inline-flex items-center gap-2`}>
+                    Manage Plan & Demo Billing <ArrowRight size={16} />
+                  </Link>
+                  {isCompanyAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => void topUpTokens()}
+                      className="rounded-xl border border-teal-700 bg-white px-4 py-3 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+                    >
+                      + Top Up 500,000 Shared Tokens
+                    </button>
+                  )}
+                </div>
               </section>
             )}
 
@@ -735,6 +1016,16 @@ export default function CompanyWorkspace() {
           </>
         )}
       </div>
+
+      {isCompanyAdmin && (
+        <MemberDetailDrawer
+          userId={selectedMemberId}
+          currentUserId={user?.id}
+          token={token}
+          onClose={() => setSelectedMemberId(null)}
+          onUpdated={loadWorkspace}
+        />
+      )}
     </main>
   );
 }

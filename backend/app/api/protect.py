@@ -114,11 +114,15 @@ async def protect_prompt(
         
         # Enforce organization token pool & per-member limit for company workspace members
         try:
-            from app.models.product import CompanyMember, CompanyWorkspace
+            from app.models.company import CompanyMember, CompanyWorkspace
             member = db.query(CompanyMember).filter(CompanyMember.user_id == current_user.id).first()
             if member:
-                ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.id == member.workspace_id).first()
-                member_limit = member.monthly_token_limit or (ws.default_token_limit if ws else 0)
+                ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.id == member.company_id).first()
+                member_limit = (
+                    member.monthly_token_limit
+                    if member.monthly_token_limit is not None
+                    else (ws.default_token_limit if ws else 0)
+                )
                 if member_limit and (member.tokens_used or 0) >= member_limit:
                     raise HTTPException(
                         status_code=429,
@@ -126,7 +130,7 @@ async def protect_prompt(
                     )
                 if ws and ws.monthly_quota:
                     pool_total = ws.monthly_quota * 20
-                    ws_members = db.query(CompanyMember).filter(CompanyMember.workspace_id == ws.id).all()
+                    ws_members = db.query(CompanyMember).filter(CompanyMember.company_id == ws.id).all()
                     pool_used = sum((m.tokens_used or 0) for m in ws_members)
                     if pool_used >= pool_total:
                         raise HTTPException(
@@ -135,8 +139,8 @@ async def protect_prompt(
                         )
         except HTTPException:
             raise
-        except Exception:
-            pass
+        except Exception as quota_err:
+            logger.warning("Organization quota check skipped", error=str(quota_err))
 
         # Create protected request record
         prompt_hash = hashlib.sha256(request.message.encode()).hexdigest()
@@ -324,6 +328,17 @@ async def protect_prompt(
             db.add(audit_event)
             db.commit()
             
+            # Deduct screening tokens for organization member even on warned/blocked requests
+            try:
+                from app.models.company import CompanyMember
+                member = db.query(CompanyMember).filter(CompanyMember.user_id == current_user.id).first()
+                if member:
+                    est_tokens = max(50, len(request.message or "") // 3 + (400 if analysis.get("debate_triggered") else 120))
+                    member.tokens_used = (member.tokens_used or 0) + est_tokens
+                    db.commit()
+            except Exception:
+                db.rollback()
+
             # Return response with trust data (This is the CORRECT location for this return)
             return ProtectResponse(
                 request_id=request_id,
@@ -377,13 +392,16 @@ async def protect_prompt(
         
         # Deduct estimated tokens from organization member's allocation (real-time pool tracking)
         try:
-            from app.models.product import CompanyMember
+            from app.models.company import CompanyMember
             member = db.query(CompanyMember).filter(CompanyMember.user_id == current_user.id).first()
             if member:
-                est_tokens = max(20, (len(request.message or "") + len(assistant_response or "")) // 4)
+                prompt_and_reply = len(request.message or "") + len(assistant_response or "")
+                pipeline_overhead = 450 if analysis.get("debate_triggered") else 120
+                est_tokens = max(40, (prompt_and_reply // 4) + pipeline_overhead)
                 member.tokens_used = (member.tokens_used or 0) + est_tokens
                 db.commit()
-        except Exception:
+        except Exception as token_err:
+            logger.warning("Failed to record org token usage", error=str(token_err))
             db.rollback()
 
         logger.info(
@@ -408,6 +426,8 @@ async def protect_prompt(
             redacted_prompt=analysis.get("redacted_prompt")
         )
     
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(
             "Protect request failed",
