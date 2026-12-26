@@ -87,7 +87,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             className={({ isActive }) =>
               `group flex items-center ${
                 isCollapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2'
-              } rounded-xl text-sm transition-all ${
+              } rounded-xl text-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/35 ${
                 isActive
                   ? 'bg-white text-teal-800 shadow-sm border border-slate-200/70 font-medium'
                   : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 border border-transparent'

@@ -772,7 +772,7 @@ export default function UsersTab() {
         onRefresh={fetchUsers}
       />
 
-      <div className="space-y-6 text-slate-900">
+      <div className="mx-auto max-w-7xl space-y-6 px-5 py-6 text-slate-900 sm:px-8">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-teal-700">Administration</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">Users</h1>

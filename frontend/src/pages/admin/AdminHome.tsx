@@ -308,7 +308,7 @@ export default function AdminHome() {
         onError={(msg) => addToast('error', msg)}
       />
 
-      <div className="space-y-6">
+      <div className="mx-auto max-w-7xl space-y-6 px-5 py-6 sm:px-8">
         {/* Live Threat Alerts */}
         <section
           aria-labelledby="live-alerts-heading"

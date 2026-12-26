@@ -152,7 +152,7 @@ export default function ApiKeysTab() {
   const totalBlocked = tenants.reduce((acc, t) => acc + t.usage.blocked, 0);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6 px-5 py-6 sm:px-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">API Keys & Tenants</h1>
