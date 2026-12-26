@@ -1,59 +1,103 @@
-import { useState, useEffect } from 'react';
-import { Save, AlertCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, RefreshCw, Save, Shield, Sliders } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
+
+interface SettingsState {
+  triage_threshold: number;
+  debate_threshold: number;
+  block_threshold: number;
+  enable_rag: boolean;
+  enable_ml_classifier: boolean;
+  enable_parallel_agents: boolean;
+  enable_debug_mode: boolean;
+  warning_limit: number;
+  warning_window_hours: number;
+  ban_duration_hours: number;
+  default_groq_model: string;
+  default_mistral_model: string;
+  embedding_model: string;
+  fallback_model: string;
+}
+
+const DEFAULT_SETTINGS: SettingsState = {
+  triage_threshold: 0.7,
+  debate_threshold: 0.8,
+  block_threshold: 0.9,
+  enable_rag: true,
+  enable_ml_classifier: false,
+  enable_parallel_agents: true,
+  enable_debug_mode: false,
+  warning_limit: 3,
+  warning_window_hours: 24,
+  ban_duration_hours: 24,
+  default_groq_model: 'llama-3.3-70b-versatile',
+  default_mistral_model: 'mistral-large-latest',
+  embedding_model: 'text-embedding-3-small',
+  fallback_model: 'gemini-2.0-flash',
+};
 
 export default function SettingsTab() {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [settings, setSettings] = useState({
-    // Security Thresholds
-    triage_threshold: 0.7,
-    debate_threshold: 0.8,
-    block_threshold: 0.9,
-    
-    // Feature Flags
-    enable_rag: true,
-    enable_ml_classifier: false,
-    enable_parallel_agents: true,
-    enable_debug_mode: false,
-    
-    // Warnings & Bans
-    warning_limit: 3,
-    warning_window_hours: 24,
-    ban_duration_hours: 24,
-    
-    // Default Models
-    default_groq_model: 'mixtral-8x7b-32768',
-    default_mistral_model: 'mistral-large-latest',
-    embedding_model: 'text-embedding-3-small',
-    fallback_model: 'mistral-large-latest',
-  });
+  const [editable, setEditable] = useState(true);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [settings, setSettings] = useState<SettingsState>(DEFAULT_SETTINGS);
 
-  useEffect(() => {
-    fetchSettings();
-  }, [token]);
-
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    setError('');
     try {
-      setLoading(true);
-      // Mock - replace with API call
-      setTimeout(() => setLoading(false), 500);
-    } catch (error) {
-      console.error('Failed to fetch settings:', error);
+      const res = await fetch(`${API_BASE_URL}/admin/settings`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401) {
+        logout();
+        setError('Session expired. Please sign in again.');
+        return;
+      }
+      if (res.ok) {
+        const json = await res.json();
+        setEditable(Boolean(json.editable));
+        if (json.settings && typeof json.settings === 'object') {
+          setSettings((prev) => ({ ...prev, ...json.settings }));
+        }
+      }
+    } catch {
+      setError('Could not load platform settings.');
+    } finally {
       setLoading(false);
     }
-  };
+  }, [token, logout]);
+
+  useEffect(() => {
+    void fetchSettings();
+  }, [fetchSettings]);
 
   const handleSave = async () => {
+    if (!token) return;
+    setSaving(true);
+    setNotice('');
+    setError('');
     try {
-      setSaving(true);
-      // TODO: API call to save settings
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      alert('Settings saved successfully!');
-    } catch (error) {
-      console.error('Failed to save settings:', error);
-      alert('Failed to save settings');
+      const res = await fetch(`${API_BASE_URL}/admin/settings`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ settings }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.detail || 'Failed to save settings.');
+      }
+      setNotice('System settings saved to PostgreSQL successfully.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save settings.');
     } finally {
       setSaving(false);
     }
@@ -61,245 +105,206 @@ export default function SettingsTab() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-96">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#7C3AED]"></div>
+      <div className="mx-auto flex h-96 max-w-7xl items-center justify-center p-6">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-stone-200 bg-white px-5 py-3.5 text-sm font-medium text-slate-600 shadow-xs">
+          <RefreshCw className="h-4 w-4 animate-spin text-teal-700" /> Loading system configuration...
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto max-w-7xl space-y-6 p-6 text-slate-900">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-[#E8E8F0] mb-2">Settings</h1>
-          <p className="text-[#8B8B9E]">Configure system behavior and security parameters</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-teal-700">
+            Platform Configuration
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">System Settings</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Configure security pipeline thresholds, trust strike limits, and default model routing.
+          </p>
         </div>
+
         <button
-          onClick={handleSave}
-          disabled={saving}
-          className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#7C3AED] to-[#D946EF] text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+          type="button"
+          onClick={() => void handleSave()}
+          disabled={saving || !editable}
+          className="inline-flex items-center gap-2 self-start rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:bg-teal-800 hover:shadow-md disabled:opacity-50 sm:self-auto"
         >
-          <Save className="w-4 h-4" />
+          <Save className="h-4 w-4" />
           {saving ? 'Saving...' : 'Save Changes'}
         </button>
       </div>
 
-      {/* Warning Banner */}
-      <div className="bg-[#F59E0B]/10 border border-[#F59E0B]/30 rounded-xl p-4 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#F59E0B] flex-shrink-0 mt-0.5" />
-        <div>
-          <div className="font-medium text-[#F59E0B] mb-1">Super Admin Only</div>
-          <div className="text-sm text-[#8B8B9E]">
-            Changing these settings affects all users system-wide. Proceed with caution.
-          </div>
+      {notice && (
+        <div role="status" className="flex items-center gap-2 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" /> {notice}
         </div>
-      </div>
-
-      <div className="rounded-xl border border-sky-300/20 bg-sky-300/[0.05] px-4 py-3 text-sm leading-6 text-sky-100">
-        UI preview: these settings currently stay in this page and are not saved to the server.
-      </div>
-
-      {/* Security Thresholds */}
-      <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl p-6 space-y-6">
-        <div>
-          <h3 className="text-lg font-semibold text-[#E8E8F0] mb-1">Security Thresholds</h3>
-          <p className="text-sm text-[#8B8B9E]">Control sensitivity of threat detection</p>
+      )}
+      {error && (
+        <div role="alert" className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" /> {error}
         </div>
+      )}
 
-        <div className="space-y-6">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-[#E8E8F0]">Triage Threshold</label>
-              <span className="text-sm text-[#7C3AED] font-mono">{settings.triage_threshold.toFixed(2)}</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={settings.triage_threshold}
-              onChange={(e) => setSettings({ ...settings, triage_threshold: parseFloat(e.target.value) })}
-              className="w-full h-2 bg-[#1A1A24] rounded-lg appearance-none cursor-pointer accent-[#7C3AED]"
-            />
-            <p className="text-xs text-[#8B8B9E] mt-1">Minimum risk score to flag for initial review</p>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-[#E8E8F0]">Debate Threshold</label>
-              <span className="text-sm text-[#7C3AED] font-mono">{settings.debate_threshold.toFixed(2)}</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={settings.debate_threshold}
-              onChange={(e) => setSettings({ ...settings, debate_threshold: parseFloat(e.target.value) })}
-              className="w-full h-2 bg-[#1A1A24] rounded-lg appearance-none cursor-pointer accent-[#7C3AED]"
-            />
-            <p className="text-xs text-[#8B8B9E] mt-1">Minimum risk score to trigger agent debate</p>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-[#E8E8F0]">Block Threshold</label>
-              <span className="text-sm text-[#7C3AED] font-mono">{settings.block_threshold.toFixed(2)}</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={settings.block_threshold}
-              onChange={(e) => setSettings({ ...settings, block_threshold: parseFloat(e.target.value) })}
-              className="w-full h-2 bg-[#1A1A24] rounded-lg appearance-none cursor-pointer accent-[#7C3AED]"
-            />
-            <p className="text-xs text-[#8B8B9E] mt-1">Confidence threshold for automatic block verdict</p>
-          </div>
+      {!editable && (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <span>Read-only view. Only a Super Admin can modify global system settings.</span>
         </div>
-      </div>
+      )}
 
-      {/* Feature Flags */}
-      <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl p-6 space-y-6">
-        <div>
-          <h3 className="text-lg font-semibold text-[#E8E8F0] mb-1">Feature Flags</h3>
-          <p className="text-sm text-[#8B8B9E]">Enable or disable system features</p>
-        </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Security Thresholds */}
+        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-2xs transition-all duration-150 hover:border-teal-300/80 hover:shadow-sm">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <Shield className="h-4 w-4 text-teal-700" /> Security Thresholds
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Risk score cutoffs controlling fast-lane escalation and automatic blocking.
+          </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[
-            { key: 'enable_rag', label: 'RAG Attack Memory', desc: 'Use vector database for pattern matching' },
-            { key: 'enable_ml_classifier', label: 'ML Classifier', desc: 'Pre-filter with machine learning model' },
-            { key: 'enable_parallel_agents', label: 'Parallel Agent Execution', desc: 'Run prosecutor and defender simultaneously' },
-            { key: 'enable_debug_mode', label: 'Debug Mode', desc: 'Log detailed execution traces' },
-          ].map((feature) => (
-            <div key={feature.key} className="flex items-start gap-3 p-4 bg-[#1A1A24] rounded-lg border border-[#2A2A38]">
-              <input
-                type="checkbox"
-                id={feature.key}
-                checked={settings[feature.key as keyof typeof settings] as boolean}
-                onChange={(e) => setSettings({ ...settings, [feature.key]: e.target.checked })}
-                className="mt-1 w-4 h-4 rounded border-[#2A2A38] bg-[#12121A] text-[#7C3AED] focus:ring-[#7C3AED] focus:ring-offset-0"
-              />
-              <div className="flex-1">
-                <label htmlFor={feature.key} className="text-sm font-medium text-[#E8E8F0] cursor-pointer block mb-1">
-                  {feature.label}
-                </label>
-                <p className="text-xs text-[#8B8B9E]">{feature.desc}</p>
+          <div className="mt-5 space-y-4">
+            {(
+              [
+                ['triage_threshold', 'Triage Escalation Threshold'],
+                ['debate_threshold', 'Multi-Agent Debate Threshold'],
+                ['block_threshold', 'Auto-Block Threshold'],
+              ] as const
+            ).map(([key, label]) => (
+              <div key={key}>
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                  <span>{label}</span>
+                  <span className="rounded-md bg-teal-50 px-2 py-0.5 font-mono text-teal-800">
+                    {Number(settings[key]).toFixed(2)}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.1}
+                  max={0.99}
+                  step={0.05}
+                  disabled={!editable}
+                  value={settings[key]}
+                  onChange={(e) =>
+                    setSettings((prev) => ({ ...prev, [key]: parseFloat(e.target.value) }))
+                  }
+                  className="mt-2 w-full accent-teal-700"
+                />
               </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Warnings & Bans */}
-      <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl p-6 space-y-6">
-        <div>
-          <h3 className="text-lg font-semibold text-[#E8E8F0] mb-1">Warnings & Bans</h3>
-          <p className="text-sm text-[#8B8B9E]">Configure user warning and ban policies</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="text-sm font-medium text-[#E8E8F0] mb-2 block">Warning Limit</label>
-            <input
-              type="number"
-              min="1"
-              max="10"
-              value={settings.warning_limit}
-              onChange={(e) => setSettings({ ...settings, warning_limit: parseInt(e.target.value) })}
-              className="w-full px-4 py-2 bg-[#1A1A24] border border-[#2A2A38] rounded-lg text-[#E8E8F0] focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
-            />
-            <p className="text-xs text-[#8B8B9E] mt-1">Warnings before auto-ban</p>
+            ))}
           </div>
+        </section>
 
-          <div>
-            <label className="text-sm font-medium text-[#E8E8F0] mb-2 block">Warning Window (hours)</label>
-            <input
-              type="number"
-              min="1"
-              max="168"
-              value={settings.warning_window_hours}
-              onChange={(e) => setSettings({ ...settings, warning_window_hours: parseInt(e.target.value) })}
-              className="w-full px-4 py-2 bg-[#1A1A24] border border-[#2A2A38] rounded-lg text-[#E8E8F0] focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
-            />
-            <p className="text-xs text-[#8B8B9E] mt-1">Time window for warnings</p>
+        {/* Feature Flags */}
+        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-2xs transition-all duration-150 hover:border-teal-300/80 hover:shadow-sm">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <Sliders className="h-4 w-4 text-teal-700" /> Pipeline Feature Flags
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Toggle active orchestration modules across the security gateway.
+          </p>
+
+          <div className="mt-5 space-y-3">
+            {(
+              [
+                ['enable_rag', 'RAG Attack Memory', 'Retrieve curated attack fingerprints from pgvector'],
+                ['enable_parallel_agents', 'Parallel Agent Debate', 'Run Prosecutor and Defender concurrently'],
+                ['enable_ml_classifier', 'Local ML Classifier', 'Optional auxiliary classifier before LLM triage'],
+                ['enable_debug_mode', 'Verbose Audit Diagnostics', 'Emit detailed pipeline timing telemetry'],
+              ] as const
+            ).map(([key, title, desc]) => {
+              const active = Boolean(settings[key]);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={!editable}
+                  onClick={() => setSettings((prev) => ({ ...prev, [key]: !prev[key] }))}
+                  className="flex w-full items-center justify-between rounded-xl border border-stone-200 bg-[#fbfaf8] px-4 py-3 text-left transition hover:border-teal-300 hover:bg-white disabled:opacity-60"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{title}</p>
+                    <p className="text-xs text-slate-500">{desc}</p>
+                  </div>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      active
+                        ? 'bg-teal-700 text-white'
+                        : 'border border-stone-200 bg-white text-slate-500'
+                    }`}
+                  >
+                    {active ? 'Enabled' : 'Disabled'}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+        </section>
 
-          <div>
-            <label className="text-sm font-medium text-[#E8E8F0] mb-2 block">Ban Duration (hours)</label>
-            <input
-              type="number"
-              min="1"
-              max="720"
-              value={settings.ban_duration_hours}
-              onChange={(e) => setSettings({ ...settings, ban_duration_hours: parseInt(e.target.value) })}
-              className="w-full px-4 py-2 bg-[#1A1A24] border border-[#2A2A38] rounded-lg text-[#E8E8F0] focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
-            />
-            <p className="text-xs text-[#8B8B9E] mt-1">Auto-ban duration</p>
+        {/* Trust & Moderation */}
+        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-2xs transition-all duration-150 hover:border-teal-300/80 hover:shadow-sm">
+          <h2 className="text-base font-bold text-slate-900">Trust &amp; Auto-Suspend Policy</h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            3-strike warning thresholds before automatic temporary suspension.
+          </p>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {[
+              { key: 'warning_limit' as const, label: 'Strike Limit' },
+              { key: 'warning_window_hours' as const, label: 'Window (Hours)' },
+              { key: 'ban_duration_hours' as const, label: 'Auto-Ban (Hours)' },
+            ].map((field) => (
+              <label key={field.key} className="block text-xs font-semibold text-slate-700">
+                {field.label}
+                <input
+                  type="number"
+                  min={1}
+                  disabled={!editable}
+                  value={settings[field.key]}
+                  onChange={(e) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      [field.key]: parseInt(e.target.value, 10) || 1,
+                    }))
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none disabled:bg-stone-100"
+                />
+              </label>
+            ))}
           </div>
-        </div>
-      </div>
+        </section>
 
-      {/* Default Models */}
-      <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl p-6 space-y-6">
-        <div>
-          <h3 className="text-lg font-semibold text-[#E8E8F0] mb-1">Default Models</h3>
-          <p className="text-sm text-[#8B8B9E]">Configure AI model preferences</p>
-        </div>
+        {/* Default Models */}
+        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-2xs transition-all duration-150 hover:border-teal-300/80 hover:shadow-sm">
+          <h2 className="text-base font-bold text-slate-900">Default Routing Models</h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Primary and fallback model identifiers used across security agents.
+          </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="text-sm font-medium text-[#E8E8F0] mb-2 block">Groq Model</label>
-            <select
-              value={settings.default_groq_model}
-              onChange={(e) => setSettings({ ...settings, default_groq_model: e.target.value })}
-              className="w-full px-4 py-2 bg-[#1A1A24] border border-[#2A2A38] rounded-lg text-[#E8E8F0] focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
-            >
-              <option value="mixtral-8x7b-32768">Mixtral 8x7B</option>
-              <option value="llama-3.1-70b-versatile">Llama 3.1 70B</option>
-              <option value="gemma2-9b-it">Gemma 2 9B</option>
-            </select>
+          <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            {[
+              { key: 'default_groq_model' as const, label: 'Primary Groq Model' },
+              { key: 'default_mistral_model' as const, label: 'Primary Mistral Model' },
+              { key: 'embedding_model' as const, label: 'Embedding Model' },
+              { key: 'fallback_model' as const, label: 'Fallback Model' },
+            ].map((field) => (
+              <label key={field.key} className="block text-xs font-semibold text-slate-700">
+                {field.label}
+                <input
+                  type="text"
+                  disabled={!editable}
+                  value={settings[field.key]}
+                  onChange={(e) =>
+                    setSettings((prev) => ({ ...prev, [field.key]: e.target.value }))
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-mono text-slate-900 focus:border-teal-600 focus:outline-none disabled:bg-stone-100"
+                />
+              </label>
+            ))}
           </div>
-
-          <div>
-            <label className="text-sm font-medium text-[#E8E8F0] mb-2 block">Mistral Model</label>
-            <select
-              value={settings.default_mistral_model}
-              onChange={(e) => setSettings({ ...settings, default_mistral_model: e.target.value })}
-              className="w-full px-4 py-2 bg-[#1A1A24] border border-[#2A2A38] rounded-lg text-[#E8E8F0] focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
-            >
-              <option value="mistral-large-latest">Mistral Large</option>
-              <option value="mistral-small-latest">Mistral Small</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-sm font-medium text-[#E8E8F0] mb-2 block">Embedding Model</label>
-            <select
-              value={settings.embedding_model}
-              onChange={(e) => setSettings({ ...settings, embedding_model: e.target.value })}
-              className="w-full px-4 py-2 bg-[#1A1A24] border border-[#2A2A38] rounded-lg text-[#E8E8F0] focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
-            >
-              <option value="text-embedding-3-small">text-embedding-3-small</option>
-              <option value="text-embedding-3-large">text-embedding-3-large</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-sm font-medium text-[#E8E8F0] mb-2 block">Fallback Model</label>
-            <select
-              value={settings.fallback_model}
-              onChange={(e) => setSettings({ ...settings, fallback_model: e.target.value })}
-              className="w-full px-4 py-2 bg-[#1A1A24] border border-[#2A2A38] rounded-lg text-[#E8E8F0] focus:outline-none focus:border-[#7C3AED] focus:ring-1 focus:ring-[#7C3AED]"
-            >
-              <option value="mistral-large-latest">Mistral Large</option>
-              <option value="llama-3.1-70b-versatile">Llama 3.1 70B</option>
-            </select>
-          </div>
-        </div>
+        </section>
       </div>
     </div>
   );

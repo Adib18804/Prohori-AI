@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import DataTable from '@/components/admin/DataTable';
 import UserDetailModal from '@/components/admin/UserDetailModal';
+import UserHoverCard from '@/components/ui/UserHoverCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
 
@@ -568,17 +569,52 @@ export default function UsersTab() {
     {
       key: 'user',
       header: 'User',
-      render: (user: User) => (
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-sm font-bold text-white">
-            {user.username.charAt(0).toUpperCase()}
-          </div>
-          <div className="min-w-0">
-            <div className="truncate font-semibold text-slate-900">{user.username}</div>
-            <div className="truncate text-xs text-slate-500">{user.email}</div>
-          </div>
-        </div>
-      ),
+      render: (user: User) => {
+        const userStatus = isBanned(user)
+          ? isPermanentBan(user)
+            ? 'permanent'
+            : 'temporary'
+          : user.is_active
+          ? 'active'
+          : 'inactive';
+        return (
+          <UserHoverCard
+            username={user.username}
+            email={user.email}
+            role={user.role}
+            status={userStatus}
+            warningsCount={user.warnings_count}
+            meta={[
+              { label: 'Plan', value: (user.plan_code || 'free').toUpperCase() },
+              {
+                label: 'Last Login',
+                value: user.last_login
+                  ? new Date(user.last_login).toLocaleDateString()
+                  : 'Never',
+              },
+              { label: 'Violations', value: String(user.total_violations || 0) },
+              { label: 'Debates', value: String(user.monthly_debate_count || 0) },
+            ]}
+            hint="Click to open full profile & moderation history →"
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedUser(user)}
+              className="group flex items-center gap-3 text-left"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-sm font-bold text-white shadow-2xs transition-transform duration-150 group-hover:scale-105">
+                {user.username.charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate font-semibold text-slate-900 transition-colors group-hover:text-teal-800">
+                  {user.username}
+                </div>
+                <div className="truncate text-xs text-slate-500">{user.email}</div>
+              </div>
+            </button>
+          </UserHoverCard>
+        );
+      },
       width: '24%',
     },
     {
@@ -828,17 +864,17 @@ export default function UsersTab() {
 
         {/* Summary strip */}
         <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3 shadow-sm">
+          <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3.5 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md">
             <div className="text-xs font-medium text-slate-500">Total users</div>
             <div className="mt-0.5 text-xl font-bold text-slate-900">{users.length}</div>
           </div>
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3.5 transition-all duration-150 hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md">
             <div className="text-xs font-medium text-amber-800">Warned</div>
             <div className="mt-0.5 text-xl font-bold text-amber-900">
               {users.filter((u) => u.warnings_count > 0).length}
             </div>
           </div>
-          <div className="rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3">
+          <div className="rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3.5 transition-all duration-150 hover:-translate-y-0.5 hover:border-red-300 hover:shadow-md">
             <div className="text-xs font-medium text-red-800">Suspended</div>
             <div className="mt-0.5 text-xl font-bold text-red-900">
               {users.filter(isBanned).length}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KeyRound, RefreshCw, Search, ShieldAlert, Trash2, Check, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
+import UserHoverCard from '@/components/ui/UserHoverCard';
 
 interface AdminGatewayKey {
   id: string;
@@ -220,7 +221,10 @@ export default function ApiKeysTab() {
       ) : (
         <div className="space-y-4">
           {filtered.map((tenant) => (
-            <section key={tenant.id} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+            <section
+              key={tenant.id}
+              className="rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs transition-all duration-150 hover:border-teal-300 hover:shadow-md"
+            >
               <div className="flex flex-col justify-between gap-4 border-b border-stone-100 pb-4 sm:flex-row sm:items-center">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -234,7 +238,29 @@ export default function ApiKeysTab() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-600">
-                    Owner: <span className="font-semibold">{tenant.owner_username}</span> ({tenant.owner_email})
+                    Owner:{' '}
+                    <UserHoverCard
+                      username={tenant.owner_username}
+                      email={tenant.owner_email}
+                      role="client_admin"
+                      status={tenant.is_active ? 'active' : 'inactive'}
+                      isOwner
+                      subtitle={tenant.name}
+                      meta={[
+                        {
+                          label: 'Requests',
+                          value: `${tenant.usage.requests.toLocaleString()} / ${tenant.monthly_request_limit.toLocaleString()}`,
+                        },
+                        { label: 'Tokens', value: tenant.usage.total_tokens.toLocaleString() },
+                        { label: 'Blocked', value: String(tenant.usage.blocked) },
+                        { label: 'Keys', value: `${tenant.keys.filter((k) => !k.is_revoked).length} active` },
+                      ]}
+                    >
+                      <span className="cursor-default font-semibold text-slate-900 transition-colors hover:text-teal-800">
+                        {tenant.owner_username}
+                      </span>
+                    </UserHoverCard>{' '}
+                    ({tenant.owner_email})
                   </p>
                 </div>
 

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { API_BASE_URL } from '@/config/api';
+import UserHoverCard from '@/components/ui/UserHoverCard';
 
 const API_BASE = API_BASE_URL;
 
@@ -394,7 +395,24 @@ export default function AdminHome() {
                         </div>
                         <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-600">
                           <User className="h-3 w-3 shrink-0 text-slate-400" />
-                          <span className="font-medium text-slate-800">{alert.user_email}</span>
+                          <UserHoverCard
+                            username={alert.username || alert.user_email}
+                            email={alert.user_email}
+                            role="user"
+                            meta={[
+                              { label: 'Risk Level', value: alert.risk_level },
+                              { label: 'Attack Type', value: formatAttackType(alert.attack_type) },
+                            ]}
+                            hint="Click to open user moderation controls →"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/admin/users?q=${encodeURIComponent(alert.user_email)}`)}
+                              className="font-semibold text-slate-800 transition-colors hover:text-teal-800"
+                            >
+                              {alert.user_email}
+                            </button>
+                          </UserHoverCard>
                           <span className="text-slate-300">·</span>
                           <span className="truncate" title={alert.prompt}>
                             {alert.prompt}

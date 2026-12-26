@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { API_BASE_URL } from '@/config/api';
 import { useAuth } from '@/contexts/AuthContext';
+import UserHoverCard from '@/components/ui/UserHoverCard';
 
 interface ClientOrg {
   id: string;
@@ -226,28 +227,28 @@ export default function OrganizationsTab() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
+        <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Organizations</span>
             <Building2 className="h-4 w-4 text-teal-700" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{orgs.length}</div>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
+        <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Total Members</span>
             <Users className="h-4 w-4 text-teal-700" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{totalMembers}</div>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
+        <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Active API Keys</span>
-            <KeyRound className="h-4 w-4 text-indigo-600" />
+            <KeyRound className="h-4 w-4 text-teal-700" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{totalActiveKeys}</div>
         </div>
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs">
+        <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Open Tickets</span>
             <LifeBuoy className="h-4 w-4 text-amber-600" />
@@ -316,8 +317,31 @@ export default function OrganizationsTab() {
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="font-medium text-slate-800">{org.owner_username || '—'}</div>
-                      <div className="text-xs text-slate-500">{org.owner_email || '—'}</div>
+                      {org.owner_username ? (
+                        <UserHoverCard
+                          username={org.owner_username}
+                          email={org.owner_email}
+                          role="client_admin"
+                          isOwner
+                          subtitle={org.name}
+                          meta={[
+                            { label: 'Org Seats', value: `${org.active_members} / ${org.seat_limit}` },
+                            { label: 'API Keys', value: `${org.active_api_keys} active` },
+                            { label: 'Tokens Used', value: (org.total_tokens_used || 0).toLocaleString() },
+                            { label: 'Plan', value: org.plan.toUpperCase() },
+                          ]}
+                          hint="Click Diagnostics to inspect privacy-safe telemetry →"
+                        >
+                          <div className="group cursor-default">
+                            <div className="font-semibold text-slate-900 transition-colors group-hover:text-teal-800">
+                              {org.owner_username}
+                            </div>
+                            <div className="text-xs text-slate-500">{org.owner_email || '—'}</div>
+                          </div>
+                        </UserHoverCard>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 text-xs text-slate-600">
                       <div>

@@ -1,220 +1,359 @@
-import { useState, useEffect } from 'react';
-import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Activity, Zap, Clock, AlertCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
+import { Activity, AlertCircle, Clock, Radio, RefreshCw, Zap } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
 
-interface MetricCardProps {
-  title: string;
-  value: string;
-  change: string;
-  trend: 'up' | 'down';
-  icon: React.ReactNode;
+interface RequestMetricsData {
+  days: number;
+  total_requests: number;
+  protected_chat_requests: number;
+  gateway_api_requests: number;
+  requests_today: number;
+  avg_latency_ms: number;
+  error_rate_pct: number;
+  daily_requests: Array<{ date: string; label: string; count: number; requests: number }>;
+  verdict_breakdown: Record<string, number>;
+  agent_latency: Array<{ agent: string; latency: number }>;
 }
 
-function MetricCard({ title, value, change, trend, icon }: MetricCardProps) {
-  return (
-    <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl p-6">
-      <div className="flex items-start justify-between mb-4">
-        <div className="p-2 bg-gradient-to-br from-[#7C3AED]/20 to-[#D946EF]/20 rounded-lg border border-[#7C3AED]/30">
-          {icon}
-        </div>
-        <span className={`flex items-center gap-1 text-sm font-medium ${
-          trend === 'up' ? 'text-[#10B981]' : 'text-[#EF4444]'
-        }`}>
-          {change}
-        </span>
-      </div>
-      <div className="space-y-1">
-        <div className="text-3xl font-bold text-[#E8E8F0]">{value}</div>
-        <div className="text-sm text-[#8B8B9E]">{title}</div>
-      </div>
-    </div>
-  );
-}
+const VERDICT_COLORS: Record<string, string> = {
+  ALLOW: '#0f766e',
+  REDACT: '#d97706',
+  BLOCK: '#e11d48',
+};
 
 export default function RequestsTab() {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
   const [loading, setLoading] = useState(true);
   const [timeRange, setTimeRange] = useState<'7' | '30' | '90'>('7');
+  const [data, setData] = useState<RequestMetricsData | null>(null);
+  const [error, setError] = useState('');
 
-  // Mock data
-  const dailyRequests = [
-    { date: 'Dec 1', requests: 1250 },
-    { date: 'Dec 2', requests: 1420 },
-    { date: 'Dec 3', requests: 1180 },
-    { date: 'Dec 4', requests: 1650 },
-    { date: 'Dec 5', requests: 1890 },
-    { date: 'Dec 6', requests: 1720 },
-    { date: 'Dec 7', requests: 2100 },
-  ];
-
-  const verdictDistribution = [
-    { name: 'ALLOW', value: 8520, color: '#10B981' },
-    { name: 'BLOCK', value: 450, color: '#EF4444' },
-    { name: 'REDACT', value: 230, color: '#F59E0B' },
-  ];
-
-  const agentLatency = [
-    { agent: 'Triage', latency: 85 },
-    { agent: 'Prosecutor', latency: 320 },
-    { agent: 'Defender', latency: 305 },
-    { agent: 'Judge', latency: 280 },
-  ];
-
-  useEffect(() => {
-    fetchMetrics();
-  }, [token, timeRange]);
-
-  const fetchMetrics = async () => {
+  const fetchMetrics = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    setError('');
     try {
-      setLoading(true);
-      // Mock - replace with API call
-      setTimeout(() => setLoading(false), 500);
-    } catch (error) {
-      console.error('Failed to fetch metrics:', error);
+      const res = await fetch(`${API_BASE_URL}/admin/metrics/requests?days=${timeRange}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401) {
+        logout();
+        setError('Session expired. Please sign in again.');
+        return;
+      }
+      if (!res.ok) throw new Error('Failed to load request telemetry.');
+      const json: RequestMetricsData = await res.json();
+      setData(json);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load request telemetry.');
+    } finally {
       setLoading(false);
     }
-  };
+  }, [token, timeRange, logout]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#7C3AED]"></div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    void fetchMetrics();
+  }, [fetchMetrics]);
+
+  const verdictEntries = Object.entries(data?.verdict_breakdown || {})
+    .filter(([, val]) => val > 0)
+    .map(([name, value]) => ({
+      name,
+      value,
+      color: VERDICT_COLORS[name] || '#64748b',
+    }));
+
+  const verdictTotal = verdictEntries.reduce((sum, item) => sum + item.value, 0);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-6 text-slate-900">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-[#E8E8F0] mb-2">Requests</h1>
-          <p className="text-[#8B8B9E]">Monitor API request metrics and performance</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-teal-700">
+            Traffic &amp; Latency Analytics
+          </p>
+          <h1 className="mt-1 flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-900">
+            Requests
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+              <Radio className="h-3 w-3 animate-pulse" /> LIVE DATA
+            </span>
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Monitor protected chat &amp; Security API throughput, verdict ratios, and agent pipeline latency.
+          </p>
         </div>
 
-        {/* Time Range Toggle */}
-        <div className="flex gap-2 bg-[#12121A] border border-[#2A2A38] rounded-lg p-1">
-          {(['7', '30', '90'] as const).map((days) => (
-            <button
-              key={days}
-              onClick={() => setTimeRange(days)}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
-                timeRange === days
-                  ? 'bg-gradient-to-r from-[#7C3AED] to-[#D946EF] text-white'
-                  : 'text-[#8B8B9E] hover:text-[#E8E8F0]'
-              }`}
-            >
-              {days} days
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1 shadow-2xs">
+            {(['7', '30', '90'] as const).map((days) => (
+              <button
+                key={days}
+                type="button"
+                onClick={() => setTimeRange(days)}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                  timeRange === days
+                    ? 'bg-teal-700 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-stone-50 hover:text-slate-900'
+                }`}
+              >
+                {days} days
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => void fetchMetrics()}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-600 shadow-2xs transition hover:border-teal-300 hover:text-teal-800"
+            aria-label="Refresh request telemetry"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
         </div>
       </div>
 
+      {error && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+        >
+          {error}
+        </div>
+      )}
+
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <MetricCard
-          title="Total Requests"
-          value="9,200"
-          change="+18.2%"
-          trend="up"
-          icon={<Activity className="w-5 h-5 text-[#7C3AED]" />}
-        />
-        <MetricCard
-          title="Requests Today"
-          value="2,100"
-          change="+22.4%"
-          trend="up"
-          icon={<Zap className="w-5 h-5 text-[#7C3AED]" />}
-        />
-        <MetricCard
-          title="Avg Latency"
-          value="287ms"
-          change="-12.5%"
-          trend="up"
-          icon={<Clock className="w-5 h-5 text-[#7C3AED]" />}
-        />
-        <MetricCard
-          title="Error Rate"
-          value="0.8%"
-          change="-0.3%"
-          trend="up"
-          icon={<AlertCircle className="w-5 h-5 text-[#7C3AED]" />}
-        />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          {
+            title: `Total Requests (${timeRange}d)`,
+            value: (data?.total_requests ?? 0).toLocaleString(),
+            sub: `${data?.protected_chat_requests ?? 0} chat · ${data?.gateway_api_requests ?? 0} API`,
+            icon: Activity,
+            tone: 'bg-teal-50 text-teal-700 border-teal-200',
+          },
+          {
+            title: 'Requests Today',
+            value: (data?.requests_today ?? 0).toLocaleString(),
+            sub: 'Screened since 00:00 UTC',
+            icon: Zap,
+            tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          },
+          {
+            title: 'Avg Screening Latency',
+            value: data?.avg_latency_ms ? `${data.avg_latency_ms} ms` : '—',
+            sub: 'Fast-lane triage & screening',
+            icon: Clock,
+            tone: 'bg-sky-50 text-sky-700 border-sky-200',
+          },
+          {
+            title: 'Audit Error Rate',
+            value: `${data?.error_rate_pct ?? 0}%`,
+            sub: `Across last ${timeRange} days`,
+            icon: AlertCircle,
+            tone:
+              (data?.error_rate_pct ?? 0) > 2
+                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                : 'bg-amber-50 text-amber-700 border-amber-200',
+          },
+        ].map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.title}
+              className="group rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs transition-all duration-150 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md"
+            >
+              <div className="flex items-start justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {card.title}
+                </span>
+                <span className={`flex h-9 w-9 items-center justify-center rounded-xl border ${card.tone}`}>
+                  <Icon className="h-4.5 w-4.5" />
+                </span>
+              </div>
+              <div className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+                {loading && !data ? '…' : card.value}
+              </div>
+              <p className="mt-1 text-xs text-slate-500">{card.sub}</p>
+            </div>
+          );
+        })}
       </div>
 
       {/* Charts Row 1 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Daily Requests */}
-        <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl p-6">
-          <h3 className="text-lg font-semibold text-[#E8E8F0] mb-4">Requests Per Day</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={dailyRequests}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#2A2A38" />
-              <XAxis dataKey="date" stroke="#8B8B9E" style={{ fontSize: '12px' }} />
-              <YAxis stroke="#8B8B9E" style={{ fontSize: '12px' }} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Daily Requests Area Chart */}
+        <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-2xs transition-all duration-150 hover:border-teal-300/80 hover:shadow-sm lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Requests Per Day</h2>
+              <p className="text-xs text-slate-500">Protected prompts processed over the last {timeRange} days</p>
+            </div>
+          </div>
+
+          <ResponsiveContainer width="100%" height={290}>
+            <AreaChart data={data?.daily_requests || []}>
+              <defs>
+                <linearGradient id="prohoriTealFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#0f766e" stopOpacity={0.22} />
+                  <stop offset="95%" stopColor="#0f766e" stopOpacity={0.01} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" vertical={false} />
+              <XAxis
+                dataKey="label"
+                stroke="#64748b"
+                tick={{ fontSize: 11, fill: '#64748b' }}
+                tickLine={false}
+                axisLine={{ stroke: '#e7e5e4' }}
+              />
+              <YAxis
+                allowDecimals={false}
+                stroke="#64748b"
+                tick={{ fontSize: 11, fill: '#64748b' }}
+                tickLine={false}
+                axisLine={false}
+              />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#12121A',
-                  border: '1px solid #2A2A38',
-                  borderRadius: '8px',
-                  color: '#E8E8F0',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #e7e5e4',
+                  borderRadius: '12px',
+                  boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.1)',
+                  fontSize: '12px',
+                  color: '#0f172a',
                 }}
               />
-              <Line type="monotone" dataKey="requests" stroke="#7C3AED" strokeWidth={2} dot={{ fill: '#7C3AED', r: 4 }} />
-            </LineChart>
+              <Area
+                type="monotone"
+                dataKey="requests"
+                name="Prompts"
+                stroke="#0f766e"
+                strokeWidth={2.5}
+                fill="url(#prohoriTealFill)"
+                dot={{ fill: '#0f766e', r: 3, strokeWidth: 0 }}
+                activeDot={{ r: 5, fill: '#0f766e', stroke: '#ffffff', strokeWidth: 2 }}
+              />
+            </AreaChart>
           </ResponsiveContainer>
         </div>
 
-        {/* Verdict Distribution */}
-        <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl p-6">
-          <h3 className="text-lg font-semibold text-[#E8E8F0] mb-4">Verdict Distribution</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <PieChart>
-              <Pie
-                data={verdictDistribution}
-                cx="50%"
-                cy="50%"
-                labelLine={false}
-                label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(1)}%`}
-                outerRadius={100}
-                fill="#8884d8"
-                dataKey="value"
-              >
-                {verdictDistribution.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#12121A',
-                  border: '1px solid #2A2A38',
-                  borderRadius: '8px',
-                  color: '#E8E8F0',
-                }}
-              />
-            </PieChart>
-          </ResponsiveContainer>
+        {/* Verdict Distribution Donut */}
+        <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-2xs transition-all duration-150 hover:border-teal-300/80 hover:shadow-sm">
+          <h2 className="text-base font-bold text-slate-900">Verdict Distribution</h2>
+          <p className="mb-4 text-xs text-slate-500">Breakdown of ALLOW, REDACT, and BLOCK outcomes</p>
+
+          {verdictTotal === 0 ? (
+            <div className="flex h-[240px] items-center justify-center text-xs text-slate-400">
+              No verdicts recorded in this time window.
+            </div>
+          ) : (
+            <>
+              <ResponsiveContainer width="100%" height={205}>
+                <PieChart>
+                  <Pie
+                    data={verdictEntries}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={56}
+                    outerRadius={84}
+                    paddingAngle={3}
+                    dataKey="value"
+                  >
+                    {verdictEntries.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} stroke="#ffffff" strokeWidth={2} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #e7e5e4',
+                      borderRadius: '12px',
+                      fontSize: '12px',
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+
+              <div className="mt-2 space-y-2 border-t border-stone-100 pt-3">
+                {verdictEntries.map((item) => {
+                  const pct = verdictTotal > 0 ? ((item.value / verdictTotal) * 100).toFixed(1) : '0.0';
+                  return (
+                    <div key={item.name} className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-2 font-semibold text-slate-700">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        {item.name}
+                      </span>
+                      <span className="font-semibold text-slate-900">
+                        {item.value.toLocaleString()}{' '}
+                        <span className="font-normal text-slate-400">({pct}%)</span>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Agent Latency */}
-      <div className="bg-[#12121A] border border-[#2A2A38] rounded-xl p-6">
-        <h3 className="text-lg font-semibold text-[#E8E8F0] mb-4">Average Latency Per Agent</h3>
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={agentLatency}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2A2A38" />
-            <XAxis dataKey="agent" stroke="#8B8B9E" style={{ fontSize: '12px' }} />
-            <YAxis stroke="#8B8B9E" style={{ fontSize: '12px' }} label={{ value: 'ms', angle: -90, position: 'insideLeft' }} />
+      {/* Agent Latency Bar Chart */}
+      <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-2xs transition-all duration-150 hover:border-teal-300/80 hover:shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Average Latency Per Agent</h2>
+            <p className="text-xs text-slate-500">
+              Measured processing time (milliseconds) for Triage, Prosecutor, Defender, and Judge agents.
+            </p>
+          </div>
+          <span className="rounded-full border border-stone-200 bg-[#fbfaf8] px-3 py-1 text-xs font-medium text-slate-600">
+            Unit: ms
+          </span>
+        </div>
+
+        <ResponsiveContainer width="100%" height={260}>
+          <BarChart data={data?.agent_latency || []} barSize={46}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" vertical={false} />
+            <XAxis
+              dataKey="agent"
+              stroke="#64748b"
+              tick={{ fontSize: 12, fill: '#334155', fontWeight: 500 }}
+              tickLine={false}
+              axisLine={{ stroke: '#e7e5e4' }}
+            />
+            <YAxis
+              stroke="#64748b"
+              tick={{ fontSize: 11, fill: '#64748b' }}
+              tickLine={false}
+              axisLine={false}
+            />
             <Tooltip
+              formatter={(value: number) => [`${value} ms`, 'Avg Latency']}
               contentStyle={{
-                backgroundColor: '#12121A',
-                border: '1px solid #2A2A38',
-                borderRadius: '8px',
-                color: '#E8E8F0',
+                backgroundColor: '#ffffff',
+                border: '1px solid #e7e5e4',
+                borderRadius: '12px',
+                fontSize: '12px',
               }}
             />
-            <Bar dataKey="latency" fill="#7C3AED" radius={[8, 8, 0, 0]} />
+            <Bar dataKey="latency" name="Avg Latency" fill="#0f766e" radius={[8, 8, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>

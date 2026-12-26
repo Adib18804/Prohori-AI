@@ -700,96 +700,363 @@ async def get_revenue(
     }
 
 
+import time
+from app.config import get_settings as get_app_settings
+
+_PROCESS_STARTED_AT = time.time()
+
+
 # Metrics
 @router.get("/metrics/requests")
 async def get_request_metrics(
     days: int = Query(30, ge=1, le=365),
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    admin: User = Depends(require_admin),
 ):
-    """Get request metrics over time"""
+    """Get rich live request metrics, verdict breakdown, and per-agent latency."""
     cutoff = datetime.utcnow() - timedelta(days=days)
-    
-    result = db.execute(text("""
-        SELECT 
-            DATE(created_at) as date,
-            COUNT(*) as request_count
-        FROM protected_requests
-        WHERE created_at >= :cutoff
-        GROUP BY DATE(created_at)
-        ORDER BY date ASC;
-    """), {"cutoff": cutoff})
-    
-    daily_requests = [{"date": str(row.date), "count": row.request_count} for row in result]
-    
-    # Verdict breakdown (column in models.Verdict is `verdict`)
-    verdict_result = db.execute(text("""
-        SELECT 
-            verdict,
-            COUNT(*) as count
-        FROM verdicts
-        WHERE created_at >= :cutoff
-        GROUP BY verdict;
-    """), {"cutoff": cutoff})
-    
-    verdict_breakdown = {row.verdict: row.count for row in verdict_result}
-    
+    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+
+    daily_rows = db.execute(
+        text(
+            """
+            SELECT DATE(created_at) AS day, COUNT(*) AS request_count
+            FROM protected_requests
+            WHERE created_at >= :cutoff
+            GROUP BY DATE(created_at)
+            ORDER BY day ASC;
+            """
+        ),
+        {"cutoff": cutoff},
+    ).fetchall()
+    daily_map = {str(r.day): int(r.request_count) for r in daily_rows}
+
+    # Build continuous date range so charts always look clean even on quiet days
+    daily_requests = []
+    for offset in range(days - 1, -1, -1):
+        d = (datetime.utcnow() - timedelta(days=offset)).date()
+        iso = d.isoformat()
+        daily_requests.append(
+            {
+                "date": iso,
+                "label": d.strftime("%b %d"),
+                "count": daily_map.get(iso, 0),
+                "requests": daily_map.get(iso, 0),
+            }
+        )
+
+    total_requests = sum(item["count"] for item in daily_requests)
+
+    requests_today = (
+        db.execute(
+            text("SELECT COUNT(*) FROM protected_requests WHERE created_at >= :today;"),
+            {"today": today_start},
+        ).scalar()
+        or 0
+    )
+
+    # Combine Debate Verdicts + fast-lane Triage SAFE requests without a Verdict row
+    verdict_rows = db.execute(
+        text(
+            """
+            SELECT v.verdict, COUNT(*) AS cnt
+            FROM verdicts v
+            WHERE v.created_at >= :cutoff
+            GROUP BY v.verdict;
+            """
+        ),
+        {"cutoff": cutoff},
+    ).fetchall()
+    verdict_breakdown: Dict[str, int] = {r.verdict: int(r.cnt) for r in verdict_rows}
+
+    fast_lane_safe = (
+        db.execute(
+            text(
+                """
+                SELECT COUNT(*)
+                FROM triage_results t
+                LEFT JOIN verdicts v ON v.request_id = t.request_id
+                WHERE t.created_at >= :cutoff
+                  AND v.id IS NULL
+                  AND t.classification = 'SAFE';
+                """
+            ),
+            {"cutoff": cutoff},
+        ).scalar()
+        or 0
+    )
+    if fast_lane_safe:
+        verdict_breakdown["ALLOW"] = verdict_breakdown.get("ALLOW", 0) + int(fast_lane_safe)
+
+    # Average latency across triage & judge
+    triage_avg = (
+        db.execute(
+            text(
+                "SELECT AVG(processing_time_ms) FROM triage_results WHERE created_at >= :cutoff AND processing_time_ms IS NOT NULL;"
+            ),
+            {"cutoff": cutoff},
+        ).scalar()
+        or 0
+    )
+    judge_avg = (
+        db.execute(
+            text(
+                "SELECT AVG(processing_time_ms) FROM verdicts WHERE created_at >= :cutoff AND processing_time_ms IS NOT NULL;"
+            ),
+            {"cutoff": cutoff},
+        ).scalar()
+        or 0
+    )
+    agent_rows = db.execute(
+        text(
+            """
+            SELECT agent_type, AVG(processing_time_ms) AS avg_ms
+            FROM agent_arguments
+            WHERE created_at >= :cutoff AND processing_time_ms IS NOT NULL
+            GROUP BY agent_type;
+            """
+        ),
+        {"cutoff": cutoff},
+    ).fetchall()
+    agent_map = {r.agent_type: round(float(r.avg_ms or 0)) for r in agent_rows}
+
+    agent_latency = [
+        {"agent": "Triage", "latency": round(float(triage_avg))},
+        {"agent": "Prosecutor", "latency": agent_map.get("prosecutor", 0)},
+        {"agent": "Defender", "latency": agent_map.get("defender", 0)},
+        {"agent": "Judge", "latency": round(float(judge_avg))},
+    ]
+
+    # Error rate from audit_events
+    total_audit = (
+        db.execute(
+            text("SELECT COUNT(*) FROM audit_events WHERE created_at >= :cutoff;"),
+            {"cutoff": cutoff},
+        ).scalar()
+        or 0
+    )
+    failed_audit = (
+        db.execute(
+            text("SELECT COUNT(*) FROM audit_events WHERE created_at >= :cutoff AND success = false;"),
+            {"cutoff": cutoff},
+        ).scalar()
+        or 0
+    )
+    error_rate_pct = round((failed_audit / total_audit) * 100, 2) if total_audit > 0 else 0.0
+
+    # Gateway API requests in same period
+    gateway_requests = (
+        db.execute(
+            text("SELECT COUNT(*) FROM gateway_usage WHERE created_at >= :cutoff;"),
+            {"cutoff": cutoff},
+        ).scalar()
+        or 0
+    )
+
     return {
+        "days": days,
+        "total_requests": int(total_requests) + int(gateway_requests),
+        "protected_chat_requests": int(total_requests),
+        "gateway_api_requests": int(gateway_requests),
+        "requests_today": int(requests_today),
+        "avg_latency_ms": round(float(triage_avg or judge_avg or 0)),
+        "error_rate_pct": error_rate_pct,
         "daily_requests": daily_requests,
-        "verdict_breakdown": verdict_breakdown
+        "verdict_breakdown": verdict_breakdown,
+        "agent_latency": agent_latency,
     }
 
 
 @router.get("/metrics/attacks")
 async def get_attack_metrics(
+    days: int = Query(30, ge=1, le=365),
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    admin: User = Depends(require_admin),
 ):
-    """Get attack pattern metrics"""
-    result = db.execute(text("""
-        SELECT 
-            t.classification,
-            COUNT(*) as count,
-            AVG(t.risk_score) as avg_risk_score
-        FROM triage_results t
-        WHERE t.created_at >= NOW() - INTERVAL '30 days'
-        GROUP BY t.classification
-        ORDER BY count DESC;
-    """))
-    
+    """Get live attack analytics, top attack patterns, and privacy-safe recent blocked activity."""
+    cutoff = datetime.utcnow() - timedelta(days=days)
+
+    triage_rows = db.execute(
+        text(
+            """
+            SELECT
+                t.classification,
+                COUNT(*) AS count,
+                AVG(t.risk_score) AS avg_risk_score
+            FROM triage_results t
+            WHERE t.created_at >= :cutoff
+            GROUP BY t.classification
+            ORDER BY count DESC;
+            """
+        ),
+        {"cutoff": cutoff},
+    ).fetchall()
+
     attack_breakdown = [
         {
-            "classification": row.classification,
-            "count": row.count,
-            "avg_risk_score": float(row.avg_risk_score) if row.avg_risk_score else 0
+            "classification": r.classification,
+            "count": int(r.count),
+            "avg_risk_score": round(float(r.avg_risk_score or 0), 4),
         }
-        for row in result
+        for r in triage_rows
     ]
-    
-    return {"attack_breakdown": attack_breakdown}
+
+    blocked_attacks = (
+        db.execute(
+            text("SELECT COUNT(*) FROM verdicts WHERE created_at >= :cutoff AND verdict = 'BLOCK';"),
+            {"cutoff": cutoff},
+        ).scalar()
+        or 0
+    )
+    high_risk_prompts = (
+        db.execute(
+            text(
+                "SELECT COUNT(*) FROM triage_results WHERE created_at >= :cutoff AND classification = 'HIGH_RISK';"
+            ),
+            {"cutoff": cutoff},
+        ).scalar()
+        or 0
+    )
+    debates_triggered = (
+        db.execute(
+            text("SELECT COUNT(*) FROM debates WHERE started_at >= :cutoff;"),
+            {"cutoff": cutoff},
+        ).scalar()
+        or 0
+    )
+    patterns_count = (
+        db.execute(text("SELECT COUNT(*) FROM attack_patterns WHERE is_active = true;")).scalar()
+        or 0
+    )
+    fingerprints_count = (
+        db.execute(text("SELECT COUNT(*) FROM gateway_attack_fingerprints;")).scalar() or 0
+    )
+
+    # Aggregate top attack types from verdicts
+    pattern_counts: Dict[str, int] = {}
+    verdict_type_rows = db.execute(
+        text(
+            """
+            SELECT primary_attack_type, attack_types
+            FROM verdicts
+            WHERE created_at >= :cutoff AND verdict IN ('BLOCK', 'REDACT');
+            """
+        ),
+        {"cutoff": cutoff},
+    ).fetchall()
+    for row in verdict_type_rows:
+        types = list(row.attack_types or [])
+        if not types and row.primary_attack_type:
+            types = [row.primary_attack_type]
+        for t in types:
+            label = str(t).replace("_", " ").strip().title()
+            if label:
+                pattern_counts[label] = pattern_counts.get(label, 0) + 1
+
+    # Also include triage attack_types if verdicts are sparse
+    if not pattern_counts:
+        tr_type_rows = db.execute(
+            text(
+                """
+                SELECT attack_types
+                FROM triage_results
+                WHERE created_at >= :cutoff AND classification != 'SAFE';
+                """
+            ),
+            {"cutoff": cutoff},
+        ).fetchall()
+        for row in tr_type_rows:
+            for t in list(row.attack_types or []):
+                label = str(t).replace("_", " ").strip().title()
+                if label:
+                    pattern_counts[label] = pattern_counts.get(label, 0) + 1
+
+    top_patterns = [
+        {"name": name, "count": cnt}
+        for name, cnt in sorted(pattern_counts.items(), key=lambda x: x[1], reverse=True)[:10]
+    ]
+
+    # Zero-Access Privacy: identify org member user_ids so their raw prompts remain masked
+    from app.models.company import CompanyMember
+
+    org_member_ids = {
+        uid for (uid,) in db.query(CompanyMember.user_id).distinct().all()
+    }
+
+    recent_rows = (
+        db.query(Verdict, ProtectedRequest, User)
+        .join(ProtectedRequest, ProtectedRequest.id == Verdict.request_id)
+        .join(User, User.id == ProtectedRequest.user_id)
+        .filter(Verdict.verdict.in_(["BLOCK", "REDACT"]))
+        .order_by(Verdict.created_at.desc())
+        .limit(20)
+        .all()
+    )
+
+    recent_blocks = []
+    for vd, pr, u in recent_rows:
+        is_org_user = u.id in org_member_ids
+        atk_label = (
+            vd.primary_attack_type
+            or (vd.attack_types[0] if vd.attack_types else None)
+            or "Security Violation"
+        ).replace("_", " ").title()
+        recent_blocks.append(
+            {
+                "id": str(vd.id),
+                "user_id": str(u.id),
+                "username": u.username,
+                "user_email": u.email,
+                "user_role": u.role,
+                "is_org_member": is_org_user,
+                "prompt": (
+                    "[Protected organization prompt — visible to Client Admin only]"
+                    if is_org_user
+                    else (pr.original_prompt[:140] + ("…" if len(pr.original_prompt) > 140 else ""))
+                ),
+                "type": atk_label,
+                "verdict": vd.verdict,
+                "risk_level": vd.risk_level,
+                "confidence": round(float(vd.confidence or 0), 3),
+                "timestamp": vd.created_at.isoformat() if vd.created_at else None,
+            }
+        )
+
+    return {
+        "days": days,
+        "blocked_attacks": int(blocked_attacks),
+        "high_risk_prompts": int(high_risk_prompts),
+        "active_signatures": int(patterns_count) + int(fingerprints_count),
+        "debates_triggered": int(debates_triggered),
+        "attack_breakdown": attack_breakdown,
+        "top_patterns": top_patterns,
+        "recent_blocks": recent_blocks,
+    }
 
 
 @router.get("/metrics/costs")
 async def get_cost_metrics(
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    admin: User = Depends(require_admin),
 ):
     """Get cost metrics from api_usage"""
-    result = db.execute(text("""
-        SELECT 
-            COALESCE(SUM(debates_triggered), 0) as total_debates,
-            COALESCE(SUM(total_tokens_used), 0) as total_tokens,
-            COALESCE(SUM(estimated_cost_usd), 0) as total_cost
-        FROM api_usage
-        WHERE date >= NOW() - INTERVAL '30 days';
-    """))
-    
+    result = db.execute(
+        text(
+            """
+            SELECT
+                COALESCE(SUM(debates_triggered), 0) AS total_debates,
+                COALESCE(SUM(total_tokens_used), 0) AS total_tokens,
+                COALESCE(SUM(estimated_cost_usd), 0) AS total_cost
+            FROM api_usage
+            WHERE date >= NOW() - INTERVAL '30 days';
+            """
+        )
+    )
     row = result.fetchone()
-    
     return {
-        "total_debates_30d": row.total_debates or 0,
-        "total_tokens_30d": row.total_tokens or 0,
-        "total_cost_usd_30d": float(row.total_cost or 0)
+        "total_debates_30d": int(row.total_debates or 0),
+        "total_tokens_30d": int(row.total_tokens or 0),
+        "total_cost_usd_30d": float(row.total_cost or 0),
     }
 
 
@@ -797,23 +1064,135 @@ async def get_cost_metrics(
 @router.get("/system/health")
 async def get_system_health(
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    admin: User = Depends(require_admin),
 ):
-    """Get system health status"""
+    """Get live system health, DB ping latency, configured AI providers, and real recent error logs."""
+    settings = get_app_settings()
+    t0 = time.perf_counter()
     try:
         db.execute(text("SELECT 1"))
         db_status = "healthy"
-    except:
+    except Exception:
         db_status = "unhealthy"
-    
-    # Error rate last hour
-    one_hour_ago = datetime.utcnow() - timedelta(hours=1)
-    total_requests = db.query(func.count(User.id)).scalar()
-    
+    db_latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+
+    since_24h = datetime.utcnow() - timedelta(hours=24)
+    total_users = db.query(func.count(User.id)).scalar() or 0
+    active_sessions_24h = (
+        db.execute(
+            text(
+                "SELECT COUNT(DISTINCT session_id) FROM protected_requests WHERE created_at >= :since;"
+            ),
+            {"since": since_24h},
+        ).scalar()
+        or 0
+    )
+    requests_24h = (
+        db.execute(
+            text("SELECT COUNT(*) FROM protected_requests WHERE created_at >= :since;"),
+            {"since": since_24h},
+        ).scalar()
+        or 0
+    )
+    total_audit_24h = (
+        db.execute(
+            text("SELECT COUNT(*) FROM audit_events WHERE created_at >= :since;"),
+            {"since": since_24h},
+        ).scalar()
+        or 0
+    )
+    errors_24h = (
+        db.execute(
+            text("SELECT COUNT(*) FROM audit_events WHERE created_at >= :since AND success = false;"),
+            {"since": since_24h},
+        ).scalar()
+        or 0
+    )
+    error_rate_24h = round((errors_24h / total_audit_24h) * 100, 2) if total_audit_24h > 0 else 0.0
+
+    # Estimated cost (30d) across gateway_usage + api_usage
+    gw_cost = (
+        db.execute(
+            text(
+                "SELECT COALESCE(SUM(estimated_cost_usd), 0) FROM gateway_usage WHERE created_at >= NOW() - INTERVAL '30 days';"
+            )
+        ).scalar()
+        or 0
+    )
+    api_cost = (
+        db.execute(
+            text(
+                "SELECT COALESCE(SUM(estimated_cost_usd), 0) FROM api_usage WHERE date >= NOW() - INTERVAL '30 days';"
+            )
+        ).scalar()
+        or 0
+    )
+
+    from app.models.company import CompanyWorkspace
+
+    total_orgs = db.query(func.count(CompanyWorkspace.id)).scalar() or 0
+
+    providers = [
+        {
+            "name": "Groq LLM",
+            "configured": bool(getattr(settings, "groq_api_key", None)),
+            "role": "Fast-lane triage & screening",
+        },
+        {
+            "name": "Google Gemini",
+            "configured": bool(getattr(settings, "gemini_api_key", None) or getattr(settings, "google_api_key", None)),
+            "role": "Protected chat & debate",
+        },
+        {
+            "name": "Mistral AI",
+            "configured": bool(getattr(settings, "mistral_api_key", None)),
+            "role": "Multi-agent fallback",
+        },
+        {
+            "name": "Amazon Nova / OpenAI",
+            "configured": bool(getattr(settings, "openai_api_key", None) or getattr(settings, "nova_api_key", None)),
+            "role": "Enterprise provider pool",
+        },
+    ]
+    configured_count = sum(1 for p in providers if p["configured"])
+
+    recent_error_rows = (
+        db.query(AuditEvent)
+        .filter(AuditEvent.success == False)  # noqa: E712
+        .order_by(AuditEvent.created_at.desc())
+        .limit(15)
+        .all()
+    )
+    recent_errors = [
+        {
+            "id": str(ev.id),
+            "timestamp": ev.created_at.isoformat() if ev.created_at else None,
+            "level": "error",
+            "service": ev.event_type,
+            "message": ev.error_message or (ev.event_data.get("error") if isinstance(ev.event_data, dict) else "Operation failed") or "Operation failed",
+            "risk_level": ev.risk_level or "MEDIUM",
+        }
+        for ev in recent_error_rows
+    ]
+
+    uptime_seconds = int(time.time() - _PROCESS_STARTED_AT)
+
     return {
         "database": db_status,
-        "total_users": total_requests,
-        "timestamp": datetime.utcnow().isoformat()
+        "db_latency_ms": db_latency_ms,
+        "api_status": "healthy",
+        "providers": providers,
+        "providers_configured": configured_count,
+        "total_users": int(total_users),
+        "total_organizations": int(total_orgs),
+        "active_sessions_24h": int(active_sessions_24h),
+        "requests_24h": int(requests_24h),
+        "error_rate_24h": error_rate_24h,
+        "errors_24h": int(errors_24h),
+        "cost_30d_usd": round(float(gw_cost) + float(api_cost), 4),
+        "uptime_seconds": uptime_seconds,
+        "recent_errors": recent_errors,
+        "timestamp": datetime.utcnow().isoformat() + "Z",
     }
 
 
