@@ -38,6 +38,14 @@ interface SystemHealthResponse {
   api_status: string;
   providers: ProviderStatus[];
   providers_configured: number;
+  rag?: {
+    enabled: boolean;
+    provider: string;
+    model: string;
+    dimensions: number;
+    patterns_count: number;
+    embeddings_count: number;
+  };
   total_users: number;
   total_organizations: number;
   active_sessions_24h: number;
@@ -235,13 +243,15 @@ export default function SystemTab() {
             icon: Cpu,
           },
           {
-            title: 'Zero-Access Privacy',
-            status: 'Enforced',
-            ok: true,
-            metricLabel: 'Control Plane',
-            metricValue: `${health?.total_organizations ?? 0} Orgs`,
-            subLabel: 'Isolation',
-            subValue: 'Org Data Plane',
+            title: 'RAG Attack Memory',
+            status: health?.rag?.enabled ? 'Active' : 'Disabled',
+            ok: Boolean(health?.rag?.enabled),
+            metricLabel: 'pgvector Index',
+            metricValue: health?.rag
+              ? `${health.rag.embeddings_count} / ${health.rag.patterns_count} vec`
+              : '—',
+            subLabel: 'Embedding',
+            subValue: health?.rag ? health.rag.model : '1536-dim',
             icon: ShieldCheck,
           },
         ].map((svc) => {

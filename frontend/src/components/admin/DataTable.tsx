@@ -12,6 +12,7 @@ interface DataTableProps<T> {
   columns: Column<T>[];
   loading?: boolean;
   emptyMessage?: string;
+  onRowClick?: (item: T) => void;
 }
 
 export default function DataTable<T extends { id: string }>({
@@ -19,6 +20,7 @@ export default function DataTable<T extends { id: string }>({
   columns,
   loading = false,
   emptyMessage = 'No data available',
+  onRowClick,
 }: DataTableProps<T>) {
   if (loading) {
     return (
@@ -61,7 +63,12 @@ export default function DataTable<T extends { id: string }>({
             {data.map((item) => (
               <tr
                 key={item.id}
-                className="transition-colors hover:bg-[#fbfaf8]"
+                onClick={onRowClick ? () => onRowClick(item) : undefined}
+                className={`transition-colors ${
+                  onRowClick
+                    ? 'cursor-pointer hover:bg-teal-50/40'
+                    : 'hover:bg-[#fbfaf8]'
+                }`}
               >
                 {columns.map((column) => (
                   <td key={column.key} className="px-6 py-4 text-sm text-slate-800">

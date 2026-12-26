@@ -12,7 +12,16 @@ import structlog
 from app.database import get_db
 from app.api.deps import get_current_user
 from app.models import User, Incident, AuditEvent, Plan, SystemSetting, ProductNotification
-from app.models.models import ProtectedRequest, Verdict, GatewayTenant, GatewayAPIKey, GatewayUsage
+from app.models.models import (
+    ProtectedRequest,
+    Session as ChatSession,
+    TriageResult,
+    Verdict,
+    ViolationLog,
+    GatewayTenant,
+    GatewayAPIKey,
+    GatewayUsage,
+)
 from app.services.realtime import publish_user_event
 
 logger = structlog.get_logger(__name__)
@@ -62,6 +71,7 @@ class UserUpdate(BaseModel):
     plan_code: Optional[str] = None
     role: Optional[str] = None
     is_active: Optional[bool] = None
+    free_uses_limit: Optional[int] = None
 
 
 class PlanCreate(BaseModel):
@@ -183,53 +193,417 @@ async def get_user(
     )
 
 
+@router.get("/users/{user_id}/details")
+async def get_user_full_details(
+    user_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """
+    Comprehensive enterprise user inspection for Super Admin & Prohori Admin.
+    Never exposes password_hash. Respects Zero-Access Privacy by masking raw
+    prompt contents for organization members.
+    """
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    now_utc = datetime.now(timezone.utc)
+    is_banned_flag = False
+    is_permanent_flag = False
+    if user.banned_until:
+        bu = user.banned_until
+        if bu.tzinfo is None:
+            bu = bu.replace(tzinfo=timezone.utc)
+        if bu > now_utc:
+            is_banned_flag = True
+            is_permanent_flag = bu.year >= 9999
+    is_suspended = (not user.is_active) or is_banned_flag
+
+    # Organization membership (if any)
+    from app.models.company import CompanyMember, CompanyWorkspace
+
+    org_info = None
+    membership = db.query(CompanyMember).filter(CompanyMember.user_id == user.id).first()
+    if membership:
+        ws = db.query(CompanyWorkspace).filter(CompanyWorkspace.id == membership.company_id).first()
+        if ws:
+            org_info = {
+                "id": str(ws.id),
+                "name": ws.name,
+                "domain": ws.domain,
+                "plan": ws.plan,
+                "org_role": membership.role,
+                "is_owner": ws.owner_user_id == user.id,
+                "tokens_used": membership.tokens_used or 0,
+                "monthly_token_limit": membership.monthly_token_limit
+                if membership.monthly_token_limit is not None
+                else ws.default_token_limit,
+                "joined_at": membership.joined_at.isoformat() if membership.joined_at else None,
+            }
+
+    # Gateway API tenant (if any)
+    gateway_info = None
+    tenant = db.query(GatewayTenant).filter(GatewayTenant.owner_user_id == user.id).first()
+    active_keys_count = 0
+    if tenant:
+        keys = db.query(GatewayAPIKey).filter(GatewayAPIKey.tenant_id == tenant.id).all()
+        active_keys_count = sum(1 for k in keys if not k.is_revoked)
+        month_start = now_utc.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        gw_req_count = (
+            db.query(func.count(GatewayUsage.id))
+            .filter(GatewayUsage.tenant_id == tenant.id, GatewayUsage.created_at >= month_start)
+            .scalar()
+            or 0
+        )
+        gateway_info = {
+            "tenant_id": str(tenant.id),
+            "name": tenant.name,
+            "is_active": bool(tenant.is_active),
+            "monthly_request_limit": tenant.monthly_request_limit,
+            "requests_this_month": int(gw_req_count),
+            "active_keys": active_keys_count,
+            "total_keys": len(keys),
+        }
+
+    # Sessions count
+    sessions_count = (
+        db.query(func.count(ChatSession.id))
+        .filter(ChatSession.user_id == user.id)
+        .scalar()
+        or 0
+    )
+
+    # Recent protected requests + triage + verdict (mask org prompts under Zero-Access Privacy)
+    is_org_user = org_info is not None
+    req_rows = (
+        db.query(ProtectedRequest)
+        .filter(ProtectedRequest.user_id == user.id)
+        .order_by(ProtectedRequest.created_at.desc())
+        .limit(60)
+        .all()
+    )
+    req_ids = [r.id for r in req_rows]
+    triage_map = {}
+    verdict_map = {}
+    if req_ids:
+        for tr in db.query(TriageResult).filter(TriageResult.request_id.in_(req_ids)).all():
+            triage_map[tr.request_id] = tr
+        for vd in (
+            db.query(Verdict)
+            .filter(Verdict.request_id.in_(req_ids))
+            .order_by(Verdict.created_at.desc())
+            .all()
+        ):
+            if vd.request_id not in verdict_map:
+                verdict_map[vd.request_id] = vd
+
+    allowed_count = 0
+    blocked_count = 0
+    redacted_count = 0
+    requests_list = []
+
+    for r in req_rows:
+        tr = triage_map.get(r.id)
+        vd = verdict_map.get(r.id)
+        if vd:
+            final_verdict = vd.verdict
+            risk_level = vd.risk_level
+            confidence = float(vd.confidence) if vd.confidence is not None else None
+            attack_types = list(vd.attack_types or [])
+            reason = vd.reason
+            model_used = vd.model_used or (tr.model_used if tr else None)
+            processing_time_ms = vd.processing_time_ms or (tr.processing_time_ms if tr else None)
+        elif tr:
+            final_verdict = "ALLOW" if tr.classification == "SAFE" else "BLOCK"
+            risk_level = (
+                "LOW"
+                if tr.classification == "SAFE"
+                else ("HIGH" if tr.classification == "HIGH_RISK" else "MEDIUM")
+            )
+            confidence = float(tr.confidence) if tr.confidence is not None else None
+            attack_types = list(tr.attack_types or [])
+            reason = tr.reason or f"Fast-lane triage classified as {tr.classification}"
+            model_used = tr.model_used
+            processing_time_ms = tr.processing_time_ms
+        else:
+            final_verdict = "ALLOW"
+            risk_level = "LOW"
+            confidence = None
+            attack_types = []
+            reason = "Screened by Prohori gateway"
+            model_used = None
+            processing_time_ms = None
+
+        if final_verdict == "ALLOW":
+            allowed_count += 1
+        elif final_verdict == "BLOCK":
+            blocked_count += 1
+        elif final_verdict == "REDACT":
+            redacted_count += 1
+
+        requests_list.append(
+            {
+                "id": str(r.id),
+                "prompt": (
+                    "[Protected organization prompt — visible to Client Admin only]"
+                    if is_org_user
+                    else r.original_prompt
+                ),
+                "is_masked": is_org_user,
+                "verdict": final_verdict,
+                "risk_level": risk_level,
+                "risk_score": float(tr.risk_score) if tr and tr.risk_score is not None else None,
+                "confidence": confidence,
+                "attack_types": attack_types,
+                "reason": reason,
+                "model_used": model_used,
+                "processing_time_ms": processing_time_ms,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+        )
+
+    # Violations (ViolationLog)
+    violation_rows = (
+        db.query(ViolationLog)
+        .filter(ViolationLog.user_id == user.id)
+        .order_by(ViolationLog.created_at.desc())
+        .limit(40)
+        .all()
+    )
+    violations = [
+        {
+            "id": str(v.id),
+            "prompt": (
+                "[Protected organization prompt — visible to Client Admin only]"
+                if is_org_user
+                else v.prompt
+            ),
+            "is_masked": is_org_user,
+            "verdict": v.verdict,
+            "risk_level": v.risk_level,
+            "attack_types": list(v.attack_types or []),
+            "warned": bool(v.warned),
+            "banned": bool(v.banned),
+            "created_at": v.created_at.isoformat() if v.created_at else None,
+        }
+        for v in violation_rows
+    ]
+
+    # Moderation & governance audit history
+    history_rows = (
+        db.query(AuditEvent)
+        .filter(
+            AuditEvent.user_id == user.id,
+            AuditEvent.event_type.in_(
+                [
+                    "admin.user.warn",
+                    "admin.user.ban",
+                    "admin.user.unban",
+                    "admin.user.reset_warnings",
+                    "admin.user.updated",
+                    "company.member.warn",
+                    "company.member.suspend",
+                    "company.member.unsuspend",
+                    "company.member.role_updated",
+                    "company.member.reset_warnings",
+                ]
+            ),
+        )
+        .order_by(AuditEvent.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    history = []
+    for ev in history_rows:
+        data = ev.event_data if isinstance(ev.event_data, dict) else {}
+        ts = ev.created_at
+        if ts is not None and ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        history.append(
+            {
+                "id": str(ev.id),
+                "event_type": ev.event_type,
+                "reason": data.get("reason") or data.get("summary"),
+                "duration": data.get("duration"),
+                "permanent": data.get("permanent"),
+                "banned_until": data.get("banned_until"),
+                "issued_by": data.get("issued_by_admin_email") or data.get("issued_by") or data.get("updated_by"),
+                "created_at": ts.isoformat() if ts else None,
+            }
+        )
+
+    return {
+        "user": {
+            "id": str(user.id),
+            "email": user.email,
+            "username": user.username,
+            "role": user.role,
+            "approval_status": getattr(user, "approval_status", "approved") or "approved",
+            "plan_code": getattr(user, "plan_code", "free") or "free",
+            "free_uses_used": getattr(user, "free_uses_used", 0) or 0,
+            "free_uses_limit": getattr(user, "free_uses_limit", 5) or 5,
+            "monthly_debate_count": getattr(user, "monthly_debate_count", 0) or 0,
+            "is_active": bool(user.is_active),
+            "is_suspended": is_suspended,
+            "is_permanent_ban": is_permanent_flag,
+            "banned_until": user.banned_until.isoformat() if user.banned_until else None,
+            "ban_reason": user.ban_reason,
+            "warnings_count": getattr(user, "warnings_count", 0) or 0,
+            "last_warning_at": user.last_warning_at.isoformat() if user.last_warning_at else None,
+            "total_violations": getattr(user, "total_violations", 0) or 0,
+            "created_at": user.created_at.isoformat() if user.created_at else None,
+            "last_login": user.last_login.isoformat() if user.last_login else None,
+        },
+        "organization": org_info,
+        "gateway": gateway_info,
+        "stats": {
+            "total_requests": len(requests_list),
+            "allowed_count": allowed_count,
+            "blocked_count": blocked_count,
+            "redacted_count": redacted_count,
+            "sessions_count": int(sessions_count),
+            "violations_count": len(violations),
+            "active_api_keys": active_keys_count,
+        },
+        "requests": requests_list,
+        "violations": violations,
+        "history": history,
+    }
+
+
+@router.post("/users/{user_id}/reset-warnings")
+async def reset_user_warnings(
+    user_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Reset warnings_count for a user and log an AuditEvent."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.role == "super_admin" and admin.role != "super_admin":
+        raise HTTPException(status_code=403, detail="Cannot modify a super admin account.")
+
+    user.warnings_count = 0
+    user.last_warning_at = None
+
+    db.add(
+        AuditEvent(
+            event_type="admin.user.reset_warnings",
+            user_id=user.id,
+            event_data={
+                "reason": "Warnings cleared by administrator.",
+                "issued_by_admin_id": str(admin.id),
+                "issued_by_admin_email": admin.email,
+            },
+            risk_level="LOW",
+            success=True,
+        )
+    )
+    db.commit()
+    return {
+        "status": "cleared",
+        "user_id": str(user.id),
+        "warnings_count": 0,
+        "message": f"Warnings cleared for {user.username}.",
+    }
+
+
 @router.patch("/users/{user_id}")
 async def update_user(
     user_id: str,
     update: UserUpdate,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    admin: User = Depends(require_admin),
 ):
-    """Update user (plan change, suspend, role change for super_admin only)"""
+    """Update user (plan change, quota, active status, role change for super_admin only)."""
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    
-    # Role change requires super_admin
-    if update.role is not None and admin.role != 'super_admin':
+
+    if user.role == "super_admin" and admin.role != "super_admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only super admin can change roles"
+            detail="Only super admin can modify a super admin account",
         )
-    
-    if update.plan_code is not None:
-        user.plan_code = update.plan_code
+
+    # Role change requires super_admin
     if update.role is not None:
+        if admin.role != "super_admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only super admin can change roles",
+            )
+        if update.role not in ("user", "client_admin", "prohori_admin", "admin", "super_admin"):
+            raise HTTPException(status_code=400, detail="Invalid role value")
+        if user.id == admin.id and update.role != "super_admin":
+            raise HTTPException(status_code=400, detail="You cannot demote your own super admin role")
+
+    changes = []
+    if update.plan_code is not None and update.plan_code != user.plan_code:
+        changes.append(f"plan: {user.plan_code} -> {update.plan_code}")
+        user.plan_code = update.plan_code
+    if update.role is not None and update.role != user.role:
+        changes.append(f"role: {user.role} -> {update.role}")
         user.role = update.role
-    if update.is_active is not None:
+    if update.is_active is not None and update.is_active != user.is_active:
+        if user.id == admin.id and not update.is_active:
+            raise HTTPException(status_code=400, detail="You cannot deactivate your own account")
+        changes.append(f"active: {user.is_active} -> {update.is_active}")
         user.is_active = update.is_active
-    
+    if update.free_uses_limit is not None:
+        new_limit = max(0, int(update.free_uses_limit))
+        if new_limit != user.free_uses_limit:
+            changes.append(f"free_uses_limit: {user.free_uses_limit} -> {new_limit}")
+            user.free_uses_limit = new_limit
+
+    if changes:
+        db.add(
+            AuditEvent(
+                event_type="admin.user.updated",
+                user_id=user.id,
+                event_data={
+                    "summary": ", ".join(changes),
+                    "reason": "Account updated: " + ", ".join(changes),
+                    "issued_by_admin_id": str(admin.id),
+                    "issued_by_admin_email": admin.email,
+                },
+                risk_level="LOW",
+                success=True,
+            )
+        )
+
     db.commit()
     db.refresh(user)
-    
-    return {"status": "updated", "user_id": str(user.id)}
+
+    return {
+        "status": "updated",
+        "user_id": str(user.id),
+        "message": f"Updated {user.username} ({', '.join(changes) if changes else 'no changes'}).",
+    }
 
 
 @router.delete("/users/{user_id}")
 async def delete_user(
     user_id: str,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin)
+    admin: User = Depends(require_super_admin),
 ):
-    """Delete user"""
+    """Delete user (Super Admin only, cannot delete self or another super admin)."""
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    
+    if user.id == admin.id:
+        raise HTTPException(status_code=400, detail="You cannot delete your own account.")
+    if user.role == "super_admin":
+        raise HTTPException(status_code=403, detail="Cannot delete a super admin account.")
+
+    username = user.username
     db.delete(user)
     db.commit()
-    
-    return {"status": "deleted", "user_id": user_id}
+
+    return {"status": "deleted", "user_id": user_id, "message": f"Account {username} deleted."}
 
 
 @router.get("/users/{user_id}/violations")
@@ -1175,6 +1549,23 @@ async def get_system_health(
         for ev in recent_error_rows
     ]
 
+    # Live RAG Attack Memory status
+    from app.ai.embeddings import EmbeddingService
+    from app.models import AttackPattern, AttackPatternEmbedding
+
+    emb_svc = EmbeddingService()
+    try:
+        rag_patterns_count = db.query(func.count(AttackPattern.id)).filter(AttackPattern.is_active == True).scalar() or 0  # noqa: E712
+        rag_embeddings_count = (
+            db.query(func.count(AttackPatternEmbedding.id))
+            .filter(AttackPatternEmbedding.embedding_model == emb_svc.model)
+            .scalar()
+            or 0
+        )
+    except Exception:
+        rag_patterns_count = 0
+        rag_embeddings_count = 0
+
     uptime_seconds = int(time.time() - _PROCESS_STARTED_AT)
 
     return {
@@ -1183,6 +1574,14 @@ async def get_system_health(
         "api_status": "healthy",
         "providers": providers,
         "providers_configured": configured_count,
+        "rag": {
+            "enabled": bool(settings.enable_rag_memory),
+            "provider": emb_svc.provider,
+            "model": emb_svc.model,
+            "dimensions": emb_svc.dim,
+            "patterns_count": int(rag_patterns_count),
+            "embeddings_count": int(rag_embeddings_count),
+        },
         "total_users": int(total_users),
         "total_organizations": int(total_orgs),
         "active_sessions_24h": int(active_sessions_24h),

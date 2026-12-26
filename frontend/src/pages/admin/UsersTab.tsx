@@ -624,6 +624,7 @@ export default function UsersTab() {
         authUser?.role === 'super_admin' && user.role !== 'super_admin' ? (
           <select
             value={user.role}
+            onClick={(e) => e.stopPropagation()}
             onChange={(e) => void handleRoleChange(user.id, e.target.value)}
             aria-label={`Change role for ${user.username}`}
             className="rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-800 focus:border-teal-600 focus:outline-none"
@@ -696,15 +697,18 @@ export default function UsersTab() {
       key: 'actions',
       header: 'Actions',
       render: (user: User) => (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          onClick={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             onClick={() => setSelectedUser(user)}
-            className="rounded-lg border border-stone-200 bg-white p-2 text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
-            aria-label={`View details for ${user.username}`}
-            title="View details & history"
+            className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800"
+            aria-label={`Inspect and manage ${user.username}`}
+            title="Inspect & manage user"
           >
-            <Eye className="h-4 w-4" />
+            <Eye className="h-3.5 w-3.5" /> Manage
           </button>
           <button
             type="button"
@@ -882,7 +886,13 @@ export default function UsersTab() {
           </div>
         </div>
 
-        <DataTable data={paginatedUsers} columns={columns} loading={loading} emptyMessage="No users found" />
+        <DataTable
+          data={paginatedUsers}
+          columns={columns}
+          loading={loading}
+          emptyMessage="No users found"
+          onRowClick={(u) => setSelectedUser(u)}
+        />
 
         {totalPages > 1 && (
           <div className="flex items-center justify-between text-sm text-slate-600">
@@ -918,6 +928,7 @@ export default function UsersTab() {
           onWarn={(u) => setWarnModal({ open: true, user: u })}
           onBan={(u) => setBanModal({ open: true, user: u })}
           onRestore={(u) => setRestoreModal({ open: true, user: u })}
+          onUpdated={fetchUsers}
         />
       </div>
     </>

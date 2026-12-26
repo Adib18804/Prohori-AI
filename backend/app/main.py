@@ -85,9 +85,15 @@ app.include_router(product.router, prefix="/api/v1/product", tags=["product"])
 app.include_router(company.router, prefix="/api/v1/company", tags=["company"])
 
 @app.on_event("startup")
-def _startup():
+async def _startup():
     from app.database.session import init_db
     init_db()
+    try:
+        from app.rag.seed_patterns import _seed_in_background
+        import asyncio
+        asyncio.create_task(_seed_in_background())
+    except Exception as exc:
+        logger.warning("RAG startup seeding schedule skipped", error=str(exc)[:180])
 
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):

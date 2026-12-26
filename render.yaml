@@ -12,7 +12,7 @@ services:
       - key: PUBLIC_API_DOCS
         value: "true"
       - key: ENABLE_RAG_MEMORY
-        value: "false"
+        value: "true"
       - key: ALLOWED_HOSTS
         value: prohori-ai-backend.onrender.com,localhost,127.0.0.1
       - key: DATABASE_URL
