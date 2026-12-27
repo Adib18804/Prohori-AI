@@ -31,7 +31,7 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b border-stone-200 bg-[#f3f2ee] px-3 sm:h-20 sm:gap-4 sm:px-6 lg:gap-6">
+    <header className="sticky top-0 z-30 flex min-h-[4rem] shrink-0 items-center gap-2 border-b border-stone-200 bg-[#f3f2ee] px-3 py-2.5 sm:min-h-[4.5rem] sm:gap-4 sm:px-6 lg:gap-6">
       {/* Mobile menu button — hidden on desktop where the sidebar is always visible */}
       <button
         onClick={onMenuClick}
@@ -43,7 +43,7 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
 
       {/* Breadcrumb */}
       <div className="flex-1 min-w-0">
-        <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-teal-700">
+        <div className="mb-0.5 text-[10px] font-bold uppercase leading-none tracking-[0.16em] text-teal-700">
           {isSuperAdmin ? 'Super Admin Control Center' : isProhoriAdmin ? 'Prohori Technical Support' : 'Control Center'}
         </div>
         <h1 className="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-xl">
