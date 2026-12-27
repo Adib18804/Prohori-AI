@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { Menu, Search, Bell, ArrowLeft } from 'lucide-react';
+import { Menu, Search, ArrowLeft } from 'lucide-react';
+import NotificationBell from '@/components/NotificationBell';
 import { useAuth } from '@/contexts/AuthContext';
 
 interface AdminTopBarProps {
@@ -71,13 +72,7 @@ export default function AdminTopBar({ onMenuClick }: AdminTopBarProps) {
         </div>
 
         {/* Notifications */}
-        <button
-          className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-white"
-          aria-label="Notifications"
-        >
-          <Bell className="w-5 h-5 text-[#8B8B9E]" />
-          <span className="absolute top-1 right-1 w-2 h-2 bg-[#EF4444] rounded-full"></span>
-        </button>
+        <NotificationBell placement="down" />
 
         {/* Back to Chat (hidden for super_admin and prohori_admin) */}
         {!isSuperAdmin && !isProhoriAdmin && (
