@@ -2154,7 +2154,7 @@ async def get_organization_diagnostics(
             .join(Verdict, Verdict.request_id == ProtectedRequest.id)
             .filter(
                 ProtectedRequest.user_id.in_(member_ids),
-                Verdict.action.in_(["block", "blocked", "quarantine"]),
+                Verdict.verdict.in_(["block", "blocked", "quarantine", "BLOCK", "BLOCKED", "QUARANTINE"]),
             )
             .count()
         )
@@ -2172,7 +2172,7 @@ async def get_organization_diagnostics(
             tickets.append({
                 "id": str(tk.id),
                 "subject": tk.subject,
-                "category": tk.category,
+                "category": getattr(tk, "category", "general"),
                 "status": tk.status,
                 "created_at": tk.created_at.isoformat() if tk.created_at else None,
             })
