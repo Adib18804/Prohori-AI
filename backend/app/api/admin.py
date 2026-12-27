@@ -2178,6 +2178,11 @@ async def get_organization_diagnostics(
             })
 
     now = datetime.utcnow()
+    expires_at = ws.support_access_expires_at
+    if expires_at is not None and getattr(expires_at, "tzinfo", None) is not None:
+        expires_at = expires_at.replace(tzinfo=None)
+    support_active = bool(expires_at and expires_at > now)
+
     return {
         "organization": {
             "id": str(ws.id),
@@ -2185,7 +2190,8 @@ async def get_organization_diagnostics(
             "domain": ws.domain,
             "plan": ws.plan,
             "account_manager_email": ws.account_manager_email,
-            "support_access_active": bool(ws.support_access_expires_at and ws.support_access_expires_at > now),
+            "support_access_active": support_active,
+            "support_access_expires_at": (expires_at.isoformat() + "Z") if expires_at else None,
         },
         "telemetry": {
             "active_members": len(members),

@@ -87,6 +87,7 @@ export default function OrganizationsTab() {
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<OrgDiagnostics | null>(null);
   const [diagLoading, setDiagLoading] = useState(false);
+  const [diagError, setDiagError] = useState('');
 
   const authHeaders = () => {
     const activeToken = token || localStorage.getItem('token') || '';
@@ -158,6 +159,7 @@ export default function OrganizationsTab() {
   const openDiagnostics = async (orgId: string) => {
     setSelectedOrgId(orgId);
     setDiagLoading(true);
+    setDiagError('');
     setDiagnostics(null);
     try {
       const res = await fetch(`${API_BASE_URL}/admin/organizations/${orgId}/diagnostics`, {
@@ -165,12 +167,14 @@ export default function OrganizationsTab() {
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        throw new Error(d?.detail || 'Could not load diagnostics.');
+        throw new Error(d?.detail || `Could not load diagnostics (${res.status}).`);
       }
       const data = await res.json();
       setDiagnostics(data);
     } catch (err: any) {
-      setError(err?.message || 'Could not load diagnostics.');
+      const msg = err?.message || 'Could not load diagnostics.';
+      setDiagError(msg);
+      setError(msg);
     } finally {
       setDiagLoading(false);
     }
@@ -409,20 +413,43 @@ export default function OrganizationsTab() {
       {selectedOrgId && (
         <div className="fixed inset-0 z-50 flex items-center justify-end bg-slate-900/35 backdrop-blur-[1px]">
           <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-stone-200 bg-[#fbfaf8] px-6 py-4">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
                   Privacy-Safe Technical Diagnostics
                 </div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  {diagnostics?.organization.name || 'Loading organization...'}
-                </h3>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <h3 className="text-lg font-bold text-slate-900">
+                    {diagnostics?.organization.name || (diagError ? 'Diagnostics Unavailable' : 'Loading organization...')}
+                  </h3>
+                  {diagnostics && (
+                    diagnostics.organization.support_access_active ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        <CheckCircle2 className="h-3 w-3" />
+                        30m Support Access Active
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-stone-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                        Control-Plane Only
+                      </span>
+                    )
+                  )}
+                </div>
+                {diagnostics?.organization.domain && (
+                  <div className="mt-0.5 text-xs text-slate-500">
+                    {diagnostics.organization.domain} · {diagnostics.organization.plan.toUpperCase()} Plan
+                    {diagnostics.organization.account_manager_email
+                      ? ` · Manager: ${diagnostics.organization.account_manager_email}`
+                      : ''}
+                  </div>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() => {
                   setSelectedOrgId(null);
                   setDiagnostics(null);
+                  setDiagError('');
                 }}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-stone-100 hover:text-slate-900"
                 aria-label="Close diagnostics"
@@ -432,9 +459,26 @@ export default function OrganizationsTab() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
-              {diagLoading || !diagnostics ? (
+              {diagLoading ? (
                 <div className="py-12 text-center text-sm text-slate-500">
                   Loading privacy-safe telemetry...
+                </div>
+              ) : diagError || !diagnostics ? (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-center">
+                  <div className="text-sm font-semibold text-rose-800">
+                    {diagError || 'Could not load organization diagnostics.'}
+                  </div>
+                  <p className="mt-1 text-xs text-rose-600">
+                    Check your connection or retry loading privacy-safe telemetry.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => selectedOrgId && void openDiagnostics(selectedOrgId)}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry
+                  </button>
                 </div>
               ) : (
                 <>

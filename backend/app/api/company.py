@@ -565,7 +565,8 @@ class MemberUnsuspendRequest(BaseModel):
 
 class SupportAccessRequest(BaseModel):
     enabled: bool = True
-    hours: int = 2
+    minutes: int = 30
+    hours: Optional[int] = None
 
 
 def _require_company_admin(db: Session, user: User) -> CompanyWorkspace:
@@ -1242,16 +1243,37 @@ async def toggle_support_access(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Client Admin: grant or revoke temporary consent-based support access for Prohori CTO."""
+    """Client Admin: grant or revoke temporary consent-based support access (default 30 min) for Prohori Technical Support."""
     ws = _require_company_admin(db, current_user)
     if payload.enabled:
-        ws.support_access_expires_at = datetime.utcnow() + timedelta(hours=max(1, min(payload.hours, 24)))
+        duration_minutes = payload.hours * 60 if payload.hours is not None else payload.minutes
+        duration_minutes = max(5, min(duration_minutes, 1440))
+        ws.support_access_expires_at = datetime.utcnow() + timedelta(minutes=duration_minutes)
+        action_name = "support_access_granted"
+        detail_msg = f"Granted {duration_minutes}-minute consent-based technical support access"
     else:
         ws.support_access_expires_at = None
+        action_name = "support_access_revoked"
+        detail_msg = "Revoked technical support access"
+
+    db.add(
+        AuditEvent(
+            id=str(uuid.uuid4()),
+            event_type=action_name,
+            user_id=current_user.id,
+            details=f"{detail_msg} for {ws.name}",
+            severity="info",
+        )
+    )
     db.commit()
     return {
         "support_access_enabled": ws.support_access_expires_at is not None,
-        "support_access_expires_at": ws.support_access_expires_at.isoformat() if ws.support_access_expires_at else None,
+        "support_access_expires_at": (
+            ws.support_access_expires_at.isoformat() + "Z"
+            if ws.support_access_expires_at
+            else None
+        ),
+        "message": detail_msg,
     }
 
 

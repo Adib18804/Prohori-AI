@@ -265,21 +265,26 @@ export default function CompanyWorkspace() {
     }
   };
 
-  const grantSupportAccess = async () => {
+  const toggleSupportAccess = async (enabled: boolean) => {
     if (!token) return;
     setError('');
     setNotice('');
     const res = await fetch(`${API_BASE_URL}/company/support-access`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ enabled: true, hours: 2 }),
+      body: JSON.stringify({ enabled, minutes: 30 }),
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(j.detail || 'Failed to grant support access.');
+      setError(j.detail || 'Failed to update support access.');
       return;
     }
-    setNotice(j.message || 'Temporary Prohori support access enabled for 2 hours.');
+    setNotice(
+      j.message ||
+        (enabled
+          ? '30-minute consent-based Prohori Technical Support access enabled.'
+          : 'Technical support access revoked.')
+    );
     await loadWorkspace();
   };
 
@@ -994,16 +999,38 @@ export default function CompanyWorkspace() {
                   <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-teal-950">
-                          <KeyRound size={15} /> Consent-Based Technical Support Access
-                        </h3>
-                        <p className="mt-0.5 text-xs text-teal-800">
-                          Grant Prohori AI Admin (CTO) temporary 2-hour diagnostic access to troubleshoot issues.
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-teal-950">
+                            <KeyRound size={15} /> Consent-Based Technical Support Access
+                          </h3>
+                          {data?.workspace?.support_access_expires_at && new Date(data.workspace.support_access_expires_at) > new Date() ? (
+                            <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                              Active until {new Date(data.workspace.support_access_expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full bg-stone-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                              Inactive
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs text-teal-800">
+                          Grant Prohori AI Technical Support temporary 30-minute diagnostic access to troubleshoot workspace issues. All actions are audit-logged.
                         </p>
                       </div>
-                      <button type="button" onClick={() => void grantSupportAccess()} className={button}>
-                        Grant 2h Support Access
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {data?.workspace?.support_access_expires_at && new Date(data.workspace.support_access_expires_at) > new Date() && (
+                          <button
+                            type="button"
+                            onClick={() => void toggleSupportAccess(false)}
+                            className="rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                          >
+                            Revoke Access
+                          </button>
+                        )}
+                        <button type="button" onClick={() => void toggleSupportAccess(true)} className={button}>
+                          Grant 30-Min Support Access
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
