@@ -256,7 +256,7 @@ class GroqProvider(LLMProvider):
                     "total_tokens": getattr(response.usage, "total_tokens", 0),
                 },
                 "model": response.model,
-                "finish_reason": response.choices[0].finish_reason,
+                "finish_reason": getattr(response.choices[0], "finish_reason", "stop"),
             }
         except Exception as e:
             logger.error("Groq generation failed", exc_info=e, model=model)
@@ -307,7 +307,7 @@ class MistralProvider(LLMProvider):
                     "total_tokens": getattr(response.usage, "total_tokens", 0),
                 },
                 "model": response.model,
-                "finish_reason": response.choices[0].finish_reason,
+                "finish_reason": getattr(response.choices[0], "finish_reason", "stop"),
             }
         except Exception as e:
             logger.error("Mistral generation failed", exc_info=e, model=model)
@@ -417,7 +417,7 @@ class OpenAIProvider(LLMProvider):
                     "total_tokens": response.usage.total_tokens,
                 },
                 "model": response.model,
-                "finish_reason": response.choices[0].finish_reason,
+                "finish_reason": getattr(response.choices[0], "finish_reason", "stop"),
             }
         except Exception as e:
             logger.error("OpenAI generation failed", exc_info=e, model=model)
