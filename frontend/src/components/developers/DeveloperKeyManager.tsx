@@ -460,8 +460,10 @@ export default function DeveloperKeyManager() {
                 </span>
               )}
             </div>
-            <pre className="overflow-x-auto font-mono text-xs leading-5">
-              <code>{JSON.stringify(checkResult.body, null, 2)}</code>
+            <pre className="overflow-x-auto font-mono text-xs leading-5 text-white" style={{ color: '#f8fafc', backgroundColor: 'transparent' }}>
+              <code className="text-white" style={{ color: '#f8fafc', backgroundColor: 'transparent' }}>
+                {JSON.stringify(checkResult.body, null, 2)}
+              </code>
             </pre>
           </div>
         )}
