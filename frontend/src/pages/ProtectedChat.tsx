@@ -10,6 +10,7 @@ import { ChatMessage, ChatMessageData } from '@/components/features/ChatMessage'
 import { DebateArena, DebateArenaData } from '@/components/debate/DebateArena';
 import { CourtroomBackground } from '@/components/debate/CourtroomBackground';
 import { AgentAvatar } from '@/components/features/AgentAvatar';
+import { AgentDebateStage } from '@/components/agents/AgentDebateStage';
 import { cn } from '@/lib/utils';
 
 const presets = [
@@ -298,7 +299,19 @@ export default function ProtectedChat() {
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="relative p-4">
+          <div className="relative space-y-4 p-4">
+            <AgentDebateStage
+              mode="compact"
+              isLoading={loading || arenaLoading}
+              verdict={arena.data.verdict.verdict}
+              draftPrompt={input}
+              details={{
+                triageReason: arena.data.triage?.reason,
+                prosecutorReason: arena.data.prosecutor?.reasoning,
+                defenderReason: arena.data.defender?.reasoning,
+                judgeReason: arena.data.verdict.reason,
+              }}
+            />
             {arenaLoading ? (
               <DebateArena key={arena.key} {...arena.data} animate={false} />
             ) : (

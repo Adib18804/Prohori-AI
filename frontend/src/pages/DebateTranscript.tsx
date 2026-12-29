@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 import { DebateTimeline } from '@/components/features/DebateTimeline';
+import { AgentDebateStage } from '@/components/agents/AgentDebateStage';
 
 export default function DebateTranscriptPage() {
   const { id } = useParams<{ id: string }>();
@@ -85,13 +86,26 @@ export default function DebateTranscriptPage() {
         )}
 
         {debate && !loading && (
-          <DebateTimeline
-            triage={debate.triage}
-            prosecutor={debate.prosecutor}
-            defender={debate.defender}
-            verdict={debate.verdict}
-            ragMatches={debate.rag_matches}
-          />
+          <div className="space-y-4">
+            <AgentDebateStage
+              mode="compact"
+              verdict={debate.verdict?.verdict}
+              processingTimeMs={debate.processing_time_ms}
+              details={{
+                triageReason: debate.triage?.reason,
+                prosecutorReason: debate.prosecutor?.argument,
+                defenderReason: debate.defender?.argument,
+                judgeReason: debate.verdict?.reason,
+              }}
+            />
+            <DebateTimeline
+              triage={debate.triage}
+              prosecutor={debate.prosecutor}
+              defender={debate.defender}
+              verdict={debate.verdict}
+              ragMatches={debate.rag_matches}
+            />
+          </div>
         )}
       </div>
     </div>

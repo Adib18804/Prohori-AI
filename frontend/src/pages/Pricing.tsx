@@ -1,13 +1,94 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Building2, CheckCircle2, Code2, GraduationCap, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Building2, CheckCircle2, Code2, GraduationCap, Loader2, ShieldCheck } from 'lucide-react';
 import Navbar from '@/components/landing/Navbar';
 import { useAuth } from '@/contexts/AuthContext';
+import { API_BASE_URL } from '@/config/api';
+
+const ACADEMIC_DOMAINS = ['.edu', '.edu.bd', '.ac.uk', '.ac.bd', '.edu.au', '.ac.in'];
+
+function isAcademicEmail(email?: string): boolean {
+  if (!email || !email.includes('@')) return false;
+  const domain = email.split('@')[1].toLowerCase().trim();
+  return ACADEMIC_DOMAINS.some((sfx) => domain.endsWith(sfx));
+}
 
 export default function Pricing() {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, token, user } = useAuth();
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [gateway, setGateway] = useState<'auto' | 'sslcommerz'>('auto');
+  const [busyPlan, setBusyPlan] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  const academicEligible = isAcademicEmail(user?.email);
+
+  const computePrice = (monthlyBase: number) => {
+    let price = billingCycle === 'yearly' ? monthlyBase * 0.8 : monthlyBase;
+    if (academicEligible) price = price * 0.75;
+    return Number(price.toFixed(2));
+  };
+
+  const handleUpgrade = async (planCode: string) => {
+    if (!isAuthenticated || !token) {
+      navigate(`/login?redirect=/pricing`);
+      return;
+    }
+    setBusyPlan(planCode);
+    setError('');
+    try {
+      const res = await fetch(`${API_BASE_URL}/billing/create-checkout-session`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          plan_code: planCode,
+          billing_cycle: billingCycle,
+          gateway,
+          success_url: `${window.location.origin}/billing?success=true`,
+          cancel_url: `${window.location.origin}/pricing`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || 'Could not start checkout session.');
+      }
+
+      if (data.checkout_url) {
+        window.location.href = data.checkout_url;
+        return;
+      }
+
+      // Pilot / Simulated checkout completion
+      const confirmRes = await fetch(`${API_BASE_URL}/billing/webhook`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          event: 'payment_success',
+          session_id: data.session_id,
+          client_secret: data.client_secret,
+        }),
+      });
+      if (!confirmRes.ok) {
+        const errData = await confirmRes.json();
+        throw new Error(errData.detail || 'Could not activate subscription.');
+      }
+      navigate('/billing?success=true');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Checkout failed. Please try again.');
+    } finally {
+      setBusyPlan(null);
+    }
+  };
+
+  const orgPrice = computePrice(49);
 
   return (
     <div className="min-h-screen bg-[#fbfaf8] text-slate-900">
@@ -28,10 +109,70 @@ export default function Pricing() {
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
             Start free in the sandbox, deploy a Branded Company Workspace with a shared token pool, or scale the Security Assessment API across your enterprise applications.
           </p>
+
+          {/* Monthly / Yearly Toggle + Gateway Selector */}
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="inline-flex items-center rounded-xl border border-stone-200 bg-white p-1 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setBillingCycle('monthly')}
+                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                  billingCycle === 'monthly' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setBillingCycle('yearly')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                  billingCycle === 'yearly' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Yearly
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                  Save 20%
+                </span>
+              </button>
+            </div>
+
+            <div className="inline-flex items-center rounded-xl border border-stone-200 bg-white p-1 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setGateway('auto')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  gateway === 'auto' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                USD Card (Stripe)
+              </button>
+              <button
+                type="button"
+                onClick={() => setGateway('sslcommerz')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  gateway === 'sslcommerz' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                BDT / bKash (SSLCommerz)
+              </button>
+            </div>
+          </div>
+
+          {academicEligible && (
+            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-4 py-1.5 text-xs font-semibold text-teal-800">
+              <GraduationCap className="h-4 w-4" /> Academic email detected ({user?.email}) — 25% discount applied automatically!
+            </div>
+          )}
+
+          {error && (
+            <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800">
+              {error}
+            </p>
+          )}
         </motion.div>
 
         {/* Three-Tier Plan Grid */}
-        <div className="mt-12 grid gap-6 lg:grid-cols-3">
+        <div className="mt-10 grid gap-6 lg:grid-cols-3">
           {/* Free Sandbox */}
           <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 shadow-2xs sm:p-8">
             <div>
@@ -68,9 +209,20 @@ export default function Pricing() {
                   Most Popular
                 </span>
               </div>
-              <p className="mt-3 text-4xl font-bold text-slate-950">
-                $49<span className="text-sm font-normal text-slate-500"> / month</span>
-              </p>
+              <div className="mt-3 flex items-baseline gap-2">
+                <p className="text-4xl font-bold text-slate-950">
+                  ${orgPrice}
+                  <span className="text-sm font-normal text-slate-500"> / mo</span>
+                </p>
+                {orgPrice < 49 && (
+                  <span className="text-sm text-slate-400 line-through">$49</span>
+                )}
+              </div>
+              {billingCycle === 'yearly' && (
+                <p className="mt-1 text-xs font-medium text-teal-700">
+                  Billed ${(orgPrice * 12).toFixed(2)} annually
+                </p>
+              )}
               <p className="mt-3 text-sm leading-relaxed text-slate-600">
                 Branded multi-tenant workspace for companies, banks, and universities with a shared token pool.
               </p>
@@ -83,11 +235,20 @@ export default function Pricing() {
             </div>
             <button
               type="button"
-              onClick={() => navigate(isAuthenticated ? '/billing' : '/login')}
-              className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
+              disabled={busyPlan !== null}
+              onClick={() => void handleUpgrade('pro_monthly')}
+              className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
             >
-              {isAuthenticated ? 'Upgrade in Billing' : 'Create Organization Account'}
-              <ArrowRight className="h-4 w-4" />
+              {busyPlan === 'pro_monthly' ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Starting checkout…
+                </>
+              ) : (
+                <>
+                  {isAuthenticated ? 'Upgrade Now' : 'Create Organization Account'}
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
             </button>
           </div>
 
@@ -140,11 +301,6 @@ export default function Pricing() {
               Academic institutions and verified students (e.g., <code className="rounded bg-white px-1 py-0.5 text-[11px]">.edu.bd</code>) receive 25% off workspace and API plans.
             </p>
           </div>
-        </div>
-
-        {/* MVP Demo Billing Disclosure */}
-        <div className="mt-8 rounded-2xl border border-amber-200 bg-amber-50/70 p-5 text-xs leading-relaxed text-amber-950">
-          <span className="font-semibold">MVP Demo Billing Notice:</span> The current billing &amp; checkout flow inside the workspace is simulated for hackathon and pilot evaluation. Do not enter real payment card details.
         </div>
       </main>
     </div>

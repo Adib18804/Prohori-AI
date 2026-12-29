@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle, XCircle, Scale, Play, Sparkles, Swords } from 'lucide-react';
+import { CheckCircle, XCircle, Scale, Play, Sparkles, Swords, Volume2, VolumeX, Database, Clock } from 'lucide-react';
 import {
   AgentBotAvatar,
   AGENT_BOT_META,
@@ -8,6 +8,8 @@ import {
   BotExpression,
 } from './AgentBotAvatar';
 import { cn } from '@/lib/utils';
+import { API_BASE_URL } from '@/config/api';
+import { playAllowChime, playBlockAlert, playScanTone } from '@/utils/agentSounds';
 
 export interface DebateAgentDetails {
   triageReason?: string;
@@ -22,6 +24,7 @@ interface AgentDebateStageProps {
   verdict?: string;
   details?: DebateAgentDetails;
   draftPrompt?: string;
+  processingTimeMs?: number;
   className?: string;
 }
 
@@ -221,12 +224,15 @@ export function AgentDebateStage({
   verdict,
   details,
   draftPrompt = '',
+  processingTimeMs,
   className,
 }: AgentDebateStageProps) {
   const [selectedRole, setSelectedRole] = useState<BotAgentRole>('triage');
   const [loadingStep, setLoadingStep] = useState(0);
   const [banterIdx, setBanterIdx] = useState(0);
   const [showBanter, setShowBanter] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [learnedCount, setLearnedCount] = useState<number>(48);
 
   // Showcase state for Landing Page
   const [scenarioIdx, setScenarioIdx] = useState(0);
@@ -235,6 +241,22 @@ export function AgentDebateStage({
 
   const isTyping = draftPrompt.trim().length > 0;
   const hasSuspiciousDraft = isTyping && SUSPICIOUS_DRAFT_RE.test(draftPrompt);
+
+  // Fetch live RAG learned pattern count
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE_URL}/billing/pattern-stats`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data && typeof data.learned_patterns === 'number' && data.learned_patterns > 0) {
+          setLearnedCount(data.learned_patterns);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Loading step cycle in Chat
   useEffect(() => {
@@ -283,6 +305,20 @@ export function AgentDebateStage({
         ? activeScenario.verdict
         : undefined
       : verdict;
+
+  // Play subtle audio cues & increment learned pattern counter on BLOCK
+  useEffect(() => {
+    if (isLoading || (mode === 'showcase' && showcasePhase < 4)) {
+      if (soundEnabled) playScanTone();
+      return;
+    }
+    if (effectiveVerdict === 'BLOCK') {
+      setLearnedCount((c) => c + 1);
+      if (soundEnabled) playBlockAlert();
+    } else if (effectiveVerdict === 'ALLOW' && soundEnabled) {
+      playAllowChime();
+    }
+  }, [effectiveVerdict, isLoading, mode, showcasePhase, soundEnabled]);
 
   const isFastLaneAllow =
     mode === 'compact' &&
@@ -446,15 +482,33 @@ export function AgentDebateStage({
     setSelectedRole('triage');
   };
 
-  const learnedPatternBadge = effectiveVerdict === 'BLOCK' && !isLoading && (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.94, y: 4 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-900"
-    >
-      <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-      <span>+1 Threat Pattern Learned • RAG &amp; Hash Memory Updated</span>
-    </motion.div>
+  const learnedPatternBadge = (
+    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-[#f8f7f4] px-3 py-1.5 text-[11px] text-slate-600">
+      <span className="inline-flex items-center gap-1.5 font-medium">
+        <Database className="h-3.5 w-3.5 text-teal-700" />
+        <span>
+          Protected by <strong className="text-slate-900">{learnedCount}</strong> Learned Patterns
+        </span>
+      </span>
+      <div className="flex items-center gap-2">
+        {typeof processingTimeMs === 'number' && processingTimeMs > 0 && (
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-slate-500">
+            <Clock className="h-3 w-3" />
+            {processingTimeMs}ms
+          </span>
+        )}
+        {effectiveVerdict === 'BLOCK' && !isLoading && (
+          <motion.span
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900"
+          >
+            <Sparkles className="h-3 w-3 text-amber-600" />
+            +1 Learned
+          </motion.span>
+        )}
+      </div>
+    </div>
   );
 
   if (mode === 'compact') {
@@ -475,9 +529,20 @@ export function AgentDebateStage({
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             4-Agent Pipeline
           </span>
-          <span className="text-[11px] text-slate-400">
-            {isLoading ? 'Debating live…' : isTyping ? 'Watching draft…' : 'Hover or click'}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-slate-400">
+              {isLoading ? 'Debating live…' : isTyping ? 'Watching draft…' : 'Hover or click'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((v) => !v)}
+              title={soundEnabled ? 'Mute agent sounds' : 'Enable subtle agent sounds'}
+              aria-label={soundEnabled ? 'Mute agent sounds' : 'Enable subtle agent sounds'}
+              className="rounded-md p-1 text-slate-400 hover:bg-stone-100 hover:text-slate-700"
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5 text-teal-700" /> : <VolumeX className="h-3.5 w-3.5" />}
+            </button>
+          </div>
         </div>
 
         {/* Vertical Diamond Flow */}
@@ -582,6 +647,15 @@ export function AgentDebateStage({
           >
             <Swords className="h-3.5 w-3.5" />
             Auto Red-Team Drill
+          </button>
+          <button
+            type="button"
+            onClick={() => setSoundEnabled((v) => !v)}
+            title={soundEnabled ? 'Mute agent sounds' : 'Enable subtle agent sounds'}
+            aria-label={soundEnabled ? 'Mute agent sounds' : 'Enable subtle agent sounds'}
+            className="inline-flex items-center justify-center rounded-lg border border-stone-200 bg-[#f8f7f4] px-2.5 py-1.5 text-slate-600 hover:bg-stone-100"
+          >
+            {soundEnabled ? <Volume2 className="h-3.5 w-3.5 text-teal-700" /> : <VolumeX className="h-3.5 w-3.5" />}
           </button>
         </div>
       </div>

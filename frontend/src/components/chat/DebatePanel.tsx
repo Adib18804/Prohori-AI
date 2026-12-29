@@ -25,6 +25,8 @@ interface DebatePanelProps {
   agentDetails?: DebateAgentDetails;
   /** Live draft prompt being typed by the user for typing-aware bot reactions. */
   draftPrompt?: string;
+  /** End-to-end backend processing latency in milliseconds. */
+  processingTimeMs?: number;
 }
 
 /**
@@ -46,6 +48,7 @@ export default function DebatePanel({
   attackTypes,
   agentDetails,
   draftPrompt,
+  processingTimeMs,
 }: DebatePanelProps) {
   // Control step‑by‑step messages during the loading animation.
   const steps = [
@@ -108,6 +111,7 @@ export default function DebatePanel({
         verdict={verdict}
         details={agentDetails}
         draftPrompt={draftPrompt}
+        processingTimeMs={processingTimeMs}
         className="mb-4"
       />
 

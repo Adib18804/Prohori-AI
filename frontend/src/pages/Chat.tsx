@@ -246,6 +246,7 @@ export default function Chat() {
             debateId={debate?.verdict?.debate_id}
             attackTypes={debate?.verdict?.attack_types}
             draftPrompt={draftPrompt}
+            processingTimeMs={debate?.processingTimeMs}
             agentDetails={{
               triageReason: debate?.triage?.reason,
               prosecutorReason: debate?.prosecutor?.argument || debate?.prosecutor?.reason,
@@ -268,6 +269,7 @@ export default function Chat() {
             debateId={debate?.verdict?.debate_id}
             attackTypes={debate?.verdict?.attack_types}
             draftPrompt={draftPrompt}
+            processingTimeMs={debate?.processingTimeMs}
             agentDetails={{
               triageReason: debate?.triage?.reason,
               prosecutorReason: debate?.prosecutor?.argument || debate?.prosecutor?.reason,

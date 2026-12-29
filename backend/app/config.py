@@ -63,6 +63,13 @@ class Settings(BaseSettings):
     tavily_api_key: str = ""
     keenable_api_key: str = ""
 
+    # Billing & Payment Gateways (Stripe & SSLCommerz)
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    sslcommerz_store_id: str = ""
+    sslcommerz_store_passwd: str = ""
+    sslcommerz_is_sandbox: bool = True
+
     # AI Configuration (Nova — University AI gateway, PRIMARY)
     nova_api_key: Optional[str] = None
     nova_base_url: str = "https://nova.zohirrayhan.me/api/chat"

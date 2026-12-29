@@ -15,6 +15,7 @@ interface DebateData {
   prosecutor?: any;
   defender?: any;
   verdict?: any;
+  processingTimeMs?: number;
 }
 
 interface TrustStatus {
@@ -117,6 +118,7 @@ export function useChat(sessionId: string) {
         // Set debate data if available
         if (data.debate_triggered || data.verdict) {
           setDebate({
+            processingTimeMs: data.processing_time_ms,
             triage: {
               classification: data.risk_level || 'UNKNOWN',
               risk_score: data.confidence || 0,
