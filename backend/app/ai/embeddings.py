@@ -4,8 +4,9 @@ Multi-provider embedding service for Prohori AI's pgvector RAG attack memory.
 Provider priority (all normalized to 1536 dimensions to match Vector(1536)):
 1. Qwen Model Studio (QWEN_API_KEY) -> qwen3.7-text-embedding
 2. OpenAI (OPENAI_API_KEY) -> text-embedding-3-small
-3. Google Gemini (GEMINI_API_KEY) -> gemini-embedding-001 (outputDimensionality=1536)
-4. Local deterministic Unicode n-gram feature hashing (local-ngram-1536)
+3. Cohere (COHERE_API_KEY) -> embed-v4.0 (multilingual, output_dimension=1536)
+4. Google Gemini (GEMINI_API_KEY) -> gemini-embedding-001 (outputDimensionality=1536)
+5. Local deterministic Unicode n-gram feature hashing (local-ngram-1536)
    - Zero external API dependency, supports English, Bangla, and Banglish
    - Ensures RAG attack memory stays active and fail-safe even without cloud keys
 """
@@ -80,6 +81,7 @@ class EmbeddingService:
         self.dim = int(getattr(settings, "vector_dimension", 1536) or 1536)
         self.qwen_key = (settings.qwen_api_key or "").strip()
         self.openai_key = (settings.openai_api_key or "").strip()
+        self.cohere_key = (getattr(settings, "cohere_api_key", "") or "").strip()
         self.gemini_key = (settings.gemini_api_key or "").strip()
         self.qwen_base_url = settings.qwen_base_url.rstrip("/")
         self.qwen_model = settings.qwen_embedding_model
@@ -91,6 +93,10 @@ class EmbeddingService:
         elif self.openai_key:
             self.provider = "openai"
             self.model = "text-embedding-3-small"
+            self.recommended_threshold = min(settings.rag_similarity_threshold, 0.72)
+        elif self.cohere_key:
+            self.provider = "cohere"
+            self.model = "embed-v4.0"
             self.recommended_threshold = min(settings.rag_similarity_threshold, 0.72)
         elif self.gemini_key:
             self.provider = "gemini"
@@ -148,6 +154,33 @@ class EmbeddingService:
                 vectors.extend(batch_vectors)
         return vectors
 
+    async def _embed_cohere(self, texts: List[str]) -> List[List[float]]:
+        vectors: List[List[float]] = []
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            for start in range(0, len(texts), 96):
+                batch = [t[:4000] for t in texts[start : start + 96]]
+                response = await client.post(
+                    "https://api.cohere.com/v2/embed",
+                    headers={
+                        "Authorization": f"Bearer {self.cohere_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": "embed-v4.0",
+                        "texts": batch,
+                        "input_type": "search_document",
+                        "embedding_types": ["float"],
+                        "output_dimension": self.dim,
+                    },
+                )
+                response.raise_for_status()
+                payload = response.json()
+                embeds = (payload.get("embeddings") or {}).get("float") or []
+                if len(embeds) != len(batch) or any(len(v) != self.dim for v in embeds):
+                    raise RuntimeError("Cohere embedding size mismatch")
+                vectors.extend(embeds)
+        return vectors
+
     async def _embed_gemini(self, texts: List[str]) -> List[List[float]]:
         vectors: List[List[float]] = []
         url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents?key={self.gemini_key}"
@@ -188,6 +221,21 @@ class EmbeddingService:
                 return await self._embed_openai(texts)
             except Exception as err:
                 logger.warning("OpenAI embedding failed; falling back to local n-gram vector", error=str(err)[:180])
+                self.provider = "local"
+                self.model = "local-ngram-1536"
+                self.recommended_threshold = 0.24
+        elif self.provider == "cohere":
+            try:
+                return await self._embed_cohere(texts)
+            except Exception as err:
+                logger.warning("Cohere embedding failed; checking Gemini or local fallback", error=str(err)[:180])
+                if self.gemini_key:
+                    try:
+                        self.provider = "gemini"
+                        self.model = "gemini-embedding-001"
+                        return await self._embed_gemini(texts)
+                    except Exception as gem_err:
+                        logger.warning("Gemini embedding fallback failed; using local n-gram", error=str(gem_err)[:180])
                 self.provider = "local"
                 self.model = "local-ngram-1536"
                 self.recommended_threshold = 0.24

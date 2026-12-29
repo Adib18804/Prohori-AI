@@ -243,6 +243,12 @@ export default function Chat() {
             confidence={debate?.verdict?.confidence}
             debateId={debate?.verdict?.debate_id}
             attackTypes={debate?.verdict?.attack_types}
+            agentDetails={{
+              triageReason: debate?.triage?.reason,
+              prosecutorReason: debate?.prosecutor?.argument || debate?.prosecutor?.reason,
+              defenderReason: debate?.defender?.argument || debate?.defender?.reason,
+              judgeReason: debate?.verdict?.reason,
+            }}
           />
         </div>
       )}
@@ -258,6 +264,12 @@ export default function Chat() {
             confidence={debate?.verdict?.confidence}
             debateId={debate?.verdict?.debate_id}
             attackTypes={debate?.verdict?.attack_types}
+            agentDetails={{
+              triageReason: debate?.triage?.reason,
+              prosecutorReason: debate?.prosecutor?.argument || debate?.prosecutor?.reason,
+              defenderReason: debate?.defender?.argument || debate?.defender?.reason,
+              judgeReason: debate?.verdict?.reason,
+            }}
           />
         </section>
       </div>}

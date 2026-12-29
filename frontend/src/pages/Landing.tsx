@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import Navbar from '@/components/landing/Navbar';
 import { ProhoriBrand } from '@/components/brand/ProhoriBrand';
+import { AgentDebateStage } from '@/components/agents/AgentDebateStage';
 
 type DemoScenario = {
   id: string;
@@ -292,6 +293,8 @@ export default function Landing() {
               </div>
             ))}
           </div>
+
+          <AgentDebateStage mode="showcase" className="mt-8" />
         </div>
       </section>
 

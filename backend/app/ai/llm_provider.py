@@ -354,7 +354,7 @@ class QwenProvider(GroqProvider):
 
 class GeminiProvider(GroqProvider):
     """Gemini's OpenAI-compatible endpoint, used only when configured."""
-    DEFAULT_MODEL = "gemini-1.5-flash"
+    DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
     def __init__(self, api_key: Optional[str] = None):
         self.api_key = api_key or settings.gemini_api_key
@@ -364,6 +364,20 @@ class GeminiProvider(GroqProvider):
 
     def get_provider_name(self) -> str:
         return "gemini"
+
+
+class SambaNovaProvider(GroqProvider):
+    """SambaNova OpenAI-compatible endpoint, used as an optional fallback."""
+    DEFAULT_MODEL = "gpt-oss-120b"
+
+    def __init__(self, api_key: Optional[str] = None):
+        self.api_key = api_key or settings.sambanova_api_key
+        if not self.api_key:
+            raise ValueError("SambaNova API key not configured")
+        self.client = OpenAI(api_key=self.api_key, base_url=settings.sambanova_base_url, timeout=20.0)
+
+    def get_provider_name(self) -> str:
+        return "sambanova"
 
 
 class OpenRouterProvider(GroqProvider):
@@ -503,6 +517,8 @@ class LLMFactory:
             return MistralProvider()
         if provider_override == "gemini":
             return GeminiProvider()
+        if provider_override == "sambanova":
+            return SambaNovaProvider()
         if provider_override == "openrouter":
             return OpenRouterProvider()
         if provider_override == "openai":
@@ -585,6 +601,7 @@ class LLMFactory:
             ("mistral", MistralProvider, settings.mistral_api_key, "mistral-small-latest"),
             ("gemini", GeminiProvider, settings.gemini_api_key, GeminiProvider.DEFAULT_MODEL),
             ("openrouter", OpenRouterProvider, settings.openrouter_api_key, settings.openrouter_model),
+            ("sambanova", SambaNovaProvider, settings.sambanova_api_key, SambaNovaProvider.DEFAULT_MODEL),
         ]
         for name, provider_class, api_key, fallback_model in fallbacks:
             if primary and primary.get_provider_name() == name:

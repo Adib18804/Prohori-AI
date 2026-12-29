@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Shield, CheckCircle, XCircle, Scale, Loader2, CircleDot, Fingerprint, FileSearch, Activity, ExternalLink } from 'lucide-react';
+import { AgentDebateStage, DebateAgentDetails } from '@/components/agents/AgentDebateStage';
 
 interface DebatePanelProps {
   /**
@@ -20,6 +21,8 @@ interface DebatePanelProps {
   debateId?: string;
   /** Detected attack types if any. */
   attackTypes?: string[];
+  /** Per-agent reasoning from the backend debate transcript. */
+  agentDetails?: DebateAgentDetails;
 }
 
 /**
@@ -39,6 +42,7 @@ export default function DebatePanel({
   confidence,
   debateId,
   attackTypes,
+  agentDetails,
 }: DebatePanelProps) {
   // Control step‑by‑step messages during the loading animation.
   const steps = [
@@ -94,6 +98,14 @@ export default function DebatePanel({
           <p className="text-xs text-slate-500">Prompt risk assessment</p>
         </div>
       </div>
+
+      <AgentDebateStage
+        mode="compact"
+        isLoading={isLoading}
+        verdict={verdict}
+        details={agentDetails}
+        className="mb-4"
+      />
 
       {isLoading ? (
         <div className="flex flex-col items-center gap-4">

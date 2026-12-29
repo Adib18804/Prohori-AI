@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     openrouter_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
     serper_api_key: str = ""
     serper_base_url: str = "https://google.serper.dev/search"
+    sambanova_api_key: str = ""
+    sambanova_base_url: str = "https://api.sambanova.ai/v1"
+    cohere_api_key: str = ""
+    tavily_api_key: str = ""
+    keenable_api_key: str = ""
 
     # AI Configuration (Nova — University AI gateway, PRIMARY)
     nova_api_key: Optional[str] = None
