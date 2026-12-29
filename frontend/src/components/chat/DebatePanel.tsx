@@ -23,6 +23,8 @@ interface DebatePanelProps {
   attackTypes?: string[];
   /** Per-agent reasoning from the backend debate transcript. */
   agentDetails?: DebateAgentDetails;
+  /** Live draft prompt being typed by the user for typing-aware bot reactions. */
+  draftPrompt?: string;
 }
 
 /**
@@ -43,6 +45,7 @@ export default function DebatePanel({
   debateId,
   attackTypes,
   agentDetails,
+  draftPrompt,
 }: DebatePanelProps) {
   // Control step‑by‑step messages during the loading animation.
   const steps = [
@@ -104,6 +107,7 @@ export default function DebatePanel({
         isLoading={isLoading}
         verdict={verdict}
         details={agentDetails}
+        draftPrompt={draftPrompt}
         className="mb-4"
       />
 

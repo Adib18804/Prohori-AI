@@ -3,6 +3,7 @@ import { Send, Loader2, LockKeyhole } from 'lucide-react';
 
 interface ChatInputProps {
   onSend: (message: string) => void;
+  onDraftChange?: (draft: string) => void;
   disabled?: boolean;
   isLoading?: boolean;
   placeholder?: string;
@@ -10,6 +11,7 @@ interface ChatInputProps {
 
 export default function ChatInput({
   onSend,
+  onDraftChange,
   disabled = false,
   isLoading = false,
   placeholder = 'Type a message...',
@@ -20,6 +22,7 @@ export default function ChatInput({
     if (message.trim() && !disabled && !isLoading) {
       onSend(message.trim());
       setMessage('');
+      onDraftChange?.('');
     }
   };
 
@@ -35,7 +38,10 @@ export default function ChatInput({
       <div className="mx-auto flex w-full max-w-3xl items-end gap-2 sm:gap-3">
         <textarea
           value={message}
-          onChange={(e) => setMessage(e.target.value)}
+          onChange={(e) => {
+            setMessage(e.target.value);
+            onDraftChange?.(e.target.value);
+          }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled || isLoading}

@@ -37,6 +37,7 @@ export default function Chat() {
     }
   });
   const [showDebatePanel, setShowDebatePanel] = useState(true);
+  const [draftPrompt, setDraftPrompt] = useState('');
 
   const toggleSidebarCollapse = () => {
     setIsSidebarCollapsed((prev) => {
@@ -222,6 +223,7 @@ export default function Chat() {
 
         <ChatInput
           onSend={sendMessage}
+          onDraftChange={setDraftPrompt}
           disabled={isCurrentlyBanned}
           isLoading={isLoading}
           placeholder={
@@ -243,6 +245,7 @@ export default function Chat() {
             confidence={debate?.verdict?.confidence}
             debateId={debate?.verdict?.debate_id}
             attackTypes={debate?.verdict?.attack_types}
+            draftPrompt={draftPrompt}
             agentDetails={{
               triageReason: debate?.triage?.reason,
               prosecutorReason: debate?.prosecutor?.argument || debate?.prosecutor?.reason,
@@ -264,6 +267,7 @@ export default function Chat() {
             confidence={debate?.verdict?.confidence}
             debateId={debate?.verdict?.debate_id}
             attackTypes={debate?.verdict?.attack_types}
+            draftPrompt={draftPrompt}
             agentDetails={{
               triageReason: debate?.triage?.reason,
               prosecutorReason: debate?.prosecutor?.argument || debate?.prosecutor?.reason,
